@@ -3,14 +3,84 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ThemeProvider } from "@/components/theme-provider";
+import { LanguageProvider } from "@/lib/language-context";
+import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { AppSidebar } from "@/components/app-sidebar";
+import { ThemeToggle } from "@/components/theme-toggle";
 import NotFound from "@/pages/not-found";
+import LandingPage from "@/pages/landing";
+import Dashboard from "@/pages/dashboard";
+import Posts from "@/pages/posts";
+import Replies from "@/pages/replies";
+import Keywords from "@/pages/keywords";
+import Inbox from "@/pages/inbox";
+import Analytics from "@/pages/analytics";
+import Settings from "@/pages/settings";
+
+function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const style = {
+    "--sidebar-width": "16rem",
+    "--sidebar-width-icon": "3rem",
+  };
+
+  return (
+    <SidebarProvider style={style as React.CSSProperties}>
+      <div className="flex h-screen w-full">
+        <AppSidebar />
+        <div className="flex flex-col flex-1 overflow-hidden">
+          <header className="flex items-center justify-between gap-4 p-2 border-b shrink-0">
+            <SidebarTrigger data-testid="button-sidebar-toggle" />
+            <ThemeToggle />
+          </header>
+          <main className="flex-1 overflow-auto">
+            {children}
+          </main>
+        </div>
+      </div>
+    </SidebarProvider>
+  );
+}
 
 function Router() {
   return (
     <Switch>
-      {/* Add pages below */}
-      {/* <Route path="/" component={Home}/> */}
-      {/* Fallback to 404 */}
+      <Route path="/" component={LandingPage} />
+      <Route path="/dashboard">
+        <DashboardLayout>
+          <Dashboard />
+        </DashboardLayout>
+      </Route>
+      <Route path="/dashboard/posts">
+        <DashboardLayout>
+          <Posts />
+        </DashboardLayout>
+      </Route>
+      <Route path="/dashboard/replies">
+        <DashboardLayout>
+          <Replies />
+        </DashboardLayout>
+      </Route>
+      <Route path="/dashboard/keywords">
+        <DashboardLayout>
+          <Keywords />
+        </DashboardLayout>
+      </Route>
+      <Route path="/dashboard/inbox">
+        <DashboardLayout>
+          <Inbox />
+        </DashboardLayout>
+      </Route>
+      <Route path="/dashboard/analytics">
+        <DashboardLayout>
+          <Analytics />
+        </DashboardLayout>
+      </Route>
+      <Route path="/dashboard/settings">
+        <DashboardLayout>
+          <Settings />
+        </DashboardLayout>
+      </Route>
       <Route component={NotFound} />
     </Switch>
   );
@@ -19,10 +89,14 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Router />
-      </TooltipProvider>
+      <ThemeProvider>
+        <LanguageProvider>
+          <TooltipProvider>
+            <Toaster />
+            <Router />
+          </TooltipProvider>
+        </LanguageProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }
