@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700&family=Tajawal:wght@300;400;500;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -172,6 +174,25 @@
 
   body {
     @apply font-sans antialiased bg-background text-foreground;
+  }
+
+  /* Arabic font class for RTL language support */
+  .font-arabic,
+  html[lang="ar"] {
+    font-family: 'Cairo', 'Tajawal', 'Plus Jakarta Sans', sans-serif;
+  }
+
+  /* RTL-specific adjustments */
+  html[dir="rtl"] {
+    text-align: right;
+  }
+
+  html[dir="rtl"] .text-left {
+    text-align: right;
+  }
+
+  html[dir="rtl"] .text-right {
+    text-align: left;
   }
 }
 

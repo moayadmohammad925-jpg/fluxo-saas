@@ -11,6 +11,8 @@ import {
   insertSalesRepSchema,
   insertOpportunitySchema,
   insertPipelineStageSchema,
+  insertPlatformConnectionSchema,
+  insertWebhookEventSchema,
 } from "@shared/schema";
 
 // Async handler wrapper to catch errors and forward to error middleware
@@ -539,5 +541,493 @@ export async function registerRoutes(
     });
   }));
 
+  // Platform Connections API (Meta OAuth Foundation)
+  app.get("/api/platform-connections", asyncHandler(async (req, res) => {
+    const userId = req.query.userId as string;
+    if (!userId) {
+      return res.status(400).json({ message: "userId query parameter is required" });
+    }
+    const connections = await storage.getPlatformConnections(userId);
+    res.json(connections);
+  }));
+
+  app.get("/api/platform-connections/:id", asyncHandler(async (req, res) => {
+    const connection = await storage.getPlatformConnection(req.params.id);
+    if (!connection) {
+      return res.status(404).json({ message: "Platform connection not found" });
+    }
+    res.json(connection);
+  }));
+
+  app.post("/api/platform-connections", asyncHandler(async (req, res) => {
+    const result = insertPlatformConnectionSchema.safeParse(req.body);
+    if (!result.success) {
+      return res.status(400).json({ message: "Invalid platform connection data", errors: result.error.errors });
+    }
+    const connection = await storage.createPlatformConnection(result.data);
+    res.status(201).json(connection);
+  }));
+
+  app.patch("/api/platform-connections/:id", asyncHandler(async (req, res) => {
+    const connection = await storage.updatePlatformConnection(req.params.id, req.body);
+    if (!connection) {
+      return res.status(404).json({ message: "Platform connection not found" });
+    }
+    res.json(connection);
+  }));
+
+  app.delete("/api/platform-connections/:id", asyncHandler(async (req, res) => {
+    const deleted = await storage.deletePlatformConnection(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ message: "Platform connection not found" });
+    }
+    res.status(204).send();
+  }));
+
+  // OAuth Initiation endpoint - generates authorization URL for Meta platforms
+  app.get("/api/oauth/meta/authorize", asyncHandler(async (req, res) => {
+    const { platform, userId, redirectUri } = req.query;
+    
+    if (!platform || !userId) {
+      return res.status(400).json({ message: "platform and userId are required" });
+    }
+    
+    // Meta OAuth configuration
+    const clientId = process.env.META_APP_ID;
+    const baseRedirectUri = redirectUri || `${req.protocol}://${req.get('host')}/api/oauth/meta/callback`;
+    
+    if (!clientId) {
+      return res.status(500).json({ 
+        message: "Meta App ID not configured. Please set META_APP_ID environment variable.",
+        configured: false
+      });
+    }
+    
+    // Define scopes based on platform
+    let scopes: string[] = [];
+    if (platform === 'facebook' || platform === 'messenger') {
+      scopes = [
+        'pages_show_list',
+        'pages_read_engagement', 
+        'pages_manage_metadata',
+        'pages_messaging',
+        'pages_read_user_content',
+      ];
+    } else if (platform === 'instagram') {
+      scopes = [
+        'instagram_basic',
+        'instagram_manage_comments',
+        'instagram_manage_messages',
+        'pages_show_list',
+      ];
+    }
+    
+    // Create OAuth state with userId and platform
+    const state = Buffer.from(JSON.stringify({ userId, platform })).toString('base64');
+    
+    const authUrl = `https://www.facebook.com/v18.0/dialog/oauth?` +
+      `client_id=${clientId}` +
+      `&redirect_uri=${encodeURIComponent(baseRedirectUri as string)}` +
+      `&scope=${encodeURIComponent(scopes.join(','))}` +
+      `&state=${state}` +
+      `&response_type=code`;
+    
+    res.json({ authUrl, configured: true });
+  }));
+
+  // OAuth Callback endpoint - exchanges code for access token
+  app.get("/api/oauth/meta/callback", asyncHandler(async (req, res) => {
+    const { code, state, error, error_description } = req.query;
+    
+    if (error) {
+      return res.redirect(`/settings?oauth_error=${encodeURIComponent(error_description as string || error as string)}`);
+    }
+    
+    if (!code || !state) {
+      return res.redirect('/settings?oauth_error=Missing authorization code or state');
+    }
+    
+    try {
+      // Decode state to get userId and platform
+      const stateData = JSON.parse(Buffer.from(state as string, 'base64').toString());
+      const { userId, platform } = stateData;
+      
+      const clientId = process.env.META_APP_ID;
+      const clientSecret = process.env.META_APP_SECRET;
+      const redirectUri = `${req.protocol}://${req.get('host')}/api/oauth/meta/callback`;
+      
+      if (!clientId || !clientSecret) {
+        return res.redirect('/settings?oauth_error=Meta app credentials not configured');
+      }
+      
+      // Exchange code for access token
+      const tokenUrl = `https://graph.facebook.com/v18.0/oauth/access_token?` +
+        `client_id=${clientId}` +
+        `&client_secret=${clientSecret}` +
+        `&redirect_uri=${encodeURIComponent(redirectUri)}` +
+        `&code=${code}`;
+      
+      const tokenResponse = await fetch(tokenUrl);
+      const tokenData = await tokenResponse.json() as { access_token?: string; error?: { message: string } };
+      
+      if (tokenData.error) {
+        return res.redirect(`/settings?oauth_error=${encodeURIComponent(tokenData.error.message)}`);
+      }
+      
+      const accessToken = tokenData.access_token;
+      
+      // Check if connection already exists
+      let connection = await storage.getPlatformConnectionByUserAndPlatform(userId, platform);
+      
+      if (connection) {
+        // Update existing connection
+        connection = await storage.updatePlatformConnection(connection.id, {
+          accessToken,
+          isConnected: true,
+          connectionStatus: 'connected',
+          connectedAt: new Date(),
+          lastError: null,
+        });
+      } else {
+        // Create new connection
+        connection = await storage.createPlatformConnection({
+          userId,
+          platform,
+          accessToken,
+          isConnected: true,
+          connectionStatus: 'connected',
+          connectedAt: new Date(),
+        });
+      }
+      
+      res.redirect('/settings?oauth_success=true&platform=' + platform);
+    } catch (err) {
+      console.error('OAuth callback error:', err);
+      res.redirect('/settings?oauth_error=Failed to complete authentication');
+    }
+  }));
+
+  // Disconnect platform
+  app.post("/api/oauth/meta/disconnect", asyncHandler(async (req, res) => {
+    const { connectionId } = req.body;
+    
+    if (!connectionId) {
+      return res.status(400).json({ message: "connectionId is required" });
+    }
+    
+    const connection = await storage.updatePlatformConnection(connectionId, {
+      isConnected: false,
+      connectionStatus: 'disconnected',
+      accessToken: null,
+      refreshToken: null,
+      pageAccessToken: null,
+    });
+    
+    if (!connection) {
+      return res.status(404).json({ message: "Platform connection not found" });
+    }
+    
+    res.json({ success: true, connection });
+  }));
+
+  // Webhook Events API
+  app.get("/api/webhook-events", asyncHandler(async (_req, res) => {
+    const events = await storage.getWebhookEvents();
+    res.json(events);
+  }));
+
+  app.post("/api/webhook-events", asyncHandler(async (req, res) => {
+    const result = insertWebhookEventSchema.safeParse(req.body);
+    if (!result.success) {
+      return res.status(400).json({ message: "Invalid webhook event data", errors: result.error.errors });
+    }
+    const event = await storage.createWebhookEvent(result.data);
+    res.status(201).json(event);
+  }));
+
+  // Meta Webhook Verification (GET) - Facebook verifies webhook endpoint
+  app.get("/api/webhooks/meta", asyncHandler(async (req, res) => {
+    const mode = req.query['hub.mode'];
+    const token = req.query['hub.verify_token'];
+    const challenge = req.query['hub.challenge'];
+    
+    const verifyToken = process.env.META_WEBHOOK_VERIFY_TOKEN;
+    
+    if (!verifyToken) {
+      console.warn('META_WEBHOOK_VERIFY_TOKEN not configured');
+      return res.status(500).json({ message: "Webhook verify token not configured" });
+    }
+    
+    if (mode === 'subscribe' && token === verifyToken) {
+      console.log('Webhook verified successfully');
+      return res.status(200).send(challenge);
+    }
+    
+    console.warn('Webhook verification failed', { mode, tokenMatch: token === verifyToken });
+    return res.status(403).json({ message: "Webhook verification failed" });
+  }));
+
+  // Meta Webhook Handler (POST) - Receives webhook events with signature verification
+  app.post("/api/webhooks/meta", asyncHandler(async (req, res) => {
+    const signature = req.headers['x-hub-signature-256'] as string;
+    const appSecret = process.env.META_APP_SECRET;
+    
+    // Verify signature if app secret is configured
+    if (appSecret && signature) {
+      const crypto = await import('crypto');
+      const rawBody = JSON.stringify(req.body);
+      const expectedSignature = 'sha256=' + crypto
+        .createHmac('sha256', appSecret)
+        .update(rawBody)
+        .digest('hex');
+      
+      if (signature !== expectedSignature) {
+        console.warn('Webhook signature verification failed');
+        return res.status(401).json({ message: "Invalid signature" });
+      }
+    } else if (appSecret && !signature) {
+      console.warn('No signature provided for webhook');
+      return res.status(401).json({ message: "Missing signature header" });
+    }
+    
+    const body = req.body;
+    
+    // Process different object types
+    if (body.object === 'page' || body.object === 'instagram') {
+      const entries = body.entry || [];
+      
+      for (const entry of entries) {
+        // Handle messaging events (Messenger/Instagram DM)
+        if (entry.messaging) {
+          for (const messagingEvent of entry.messaging) {
+            await storage.createWebhookEvent({
+              platform: body.object === 'page' ? 'messenger' : 'instagram',
+              eventType: messagingEvent.message ? 'message' : 'other',
+              payload: messagingEvent,
+              status: 'pending',
+            });
+          }
+        }
+        
+        // Handle changes (comments, reactions, etc.)
+        if (entry.changes) {
+          for (const change of entry.changes) {
+            await storage.createWebhookEvent({
+              platform: body.object === 'page' ? 'facebook' : 'instagram',
+              eventType: change.field || 'change',
+              payload: change.value,
+              status: 'pending',
+            });
+          }
+        }
+      }
+    }
+    
+    // Always respond with 200 OK to acknowledge receipt
+    res.status(200).json({ received: true });
+  }));
+
+  // Webhook configuration status endpoint
+  app.get("/api/webhooks/status", asyncHandler(async (_req, res) => {
+    const verifyToken = process.env.META_WEBHOOK_VERIFY_TOKEN;
+    const appSecret = process.env.META_APP_SECRET;
+    
+    res.json({
+      configured: {
+        verifyToken: !!verifyToken,
+        appSecret: !!appSecret,
+      },
+      endpoints: {
+        verification: '/api/webhooks/meta',
+        handler: '/api/webhooks/meta',
+      },
+    });
+  }));
+
+  // Two-Factor Authentication API
+  app.get("/api/2fa/status", asyncHandler(async (req, res) => {
+    const userId = req.query.userId as string;
+    if (!userId) {
+      return res.status(400).json({ message: "userId query parameter is required" });
+    }
+    const settings = await storage.getTwoFactorSettings(userId);
+    res.json(settings);
+  }));
+
+  app.post("/api/2fa/setup", asyncHandler(async (req, res) => {
+    const { userId } = req.body;
+    if (!userId) {
+      return res.status(400).json({ message: "userId is required" });
+    }
+    
+    const crypto = await import('crypto');
+    const secret = crypto.randomBytes(20).toString('hex').toUpperCase();
+    
+    const existing = await storage.getTwoFactorAuth(userId);
+    
+    if (existing) {
+      await storage.updateTwoFactorAuth(userId, { secret, isEnabled: false });
+    } else {
+      await storage.createTwoFactorAuth({
+        userId,
+        secret,
+        isEnabled: false,
+        backupCodes: [],
+      });
+    }
+    
+    const issuer = encodeURIComponent('FLUXO');
+    const accountName = encodeURIComponent(userId);
+    const otpauthUrl = `otpauth://totp/${issuer}:${accountName}?secret=${secret}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30`;
+    
+    res.json({
+      secret,
+      otpauthUrl,
+      message: "2FA setup initiated. Scan the QR code with your authenticator app.",
+    });
+  }));
+
+  app.post("/api/2fa/verify", asyncHandler(async (req, res) => {
+    const { userId, code } = req.body;
+    if (!userId || !code) {
+      return res.status(400).json({ message: "userId and code are required" });
+    }
+    
+    const twoFactor = await storage.getTwoFactorAuth(userId);
+    if (!twoFactor) {
+      return res.status(404).json({ message: "2FA not set up for this user" });
+    }
+    
+    const isValid = verifyTOTP(twoFactor.secret, code);
+    
+    if (!isValid) {
+      return res.status(400).json({ message: "Invalid verification code", verified: false });
+    }
+    
+    res.json({ verified: true, message: "Code verified successfully" });
+  }));
+
+  app.post("/api/2fa/enable", asyncHandler(async (req, res) => {
+    const { userId, code } = req.body;
+    if (!userId || !code) {
+      return res.status(400).json({ message: "userId and code are required" });
+    }
+    
+    const twoFactor = await storage.getTwoFactorAuth(userId);
+    if (!twoFactor) {
+      return res.status(404).json({ message: "2FA not set up for this user" });
+    }
+    
+    const isValid = verifyTOTP(twoFactor.secret, code);
+    
+    if (!isValid) {
+      return res.status(400).json({ message: "Invalid verification code" });
+    }
+    
+    const crypto = await import('crypto');
+    const backupCodes = Array.from({ length: 10 }, () => 
+      crypto.randomBytes(4).toString('hex').toUpperCase()
+    );
+    
+    await storage.updateTwoFactorAuth(userId, {
+      isEnabled: true,
+      backupCodes,
+    });
+    
+    res.json({
+      enabled: true,
+      backupCodes,
+      message: "2FA has been enabled. Save your backup codes in a secure location.",
+    });
+  }));
+
+  app.post("/api/2fa/disable", asyncHandler(async (req, res) => {
+    const { userId, code } = req.body;
+    if (!userId) {
+      return res.status(400).json({ message: "userId is required" });
+    }
+    
+    const twoFactor = await storage.getTwoFactorAuth(userId);
+    if (!twoFactor) {
+      return res.status(404).json({ message: "2FA not set up for this user" });
+    }
+    
+    if (twoFactor.isEnabled && code) {
+      const isValid = verifyTOTP(twoFactor.secret, code);
+      if (!isValid) {
+        const isBackupCode = twoFactor.backupCodes?.includes(code);
+        if (!isBackupCode) {
+          return res.status(400).json({ message: "Invalid verification code" });
+        }
+      }
+    }
+    
+    await storage.deleteTwoFactorAuth(userId);
+    
+    res.json({ disabled: true, message: "2FA has been disabled" });
+  }));
+
+  app.post("/api/2fa/backup-codes", asyncHandler(async (req, res) => {
+    const { userId, code } = req.body;
+    if (!userId || !code) {
+      return res.status(400).json({ message: "userId and code are required" });
+    }
+    
+    const twoFactor = await storage.getTwoFactorAuth(userId);
+    if (!twoFactor || !twoFactor.isEnabled) {
+      return res.status(404).json({ message: "2FA not enabled for this user" });
+    }
+    
+    const isValid = verifyTOTP(twoFactor.secret, code);
+    if (!isValid) {
+      return res.status(400).json({ message: "Invalid verification code" });
+    }
+    
+    const crypto = await import('crypto');
+    const backupCodes = Array.from({ length: 10 }, () => 
+      crypto.randomBytes(4).toString('hex').toUpperCase()
+    );
+    
+    await storage.updateTwoFactorAuth(userId, { backupCodes });
+    
+    res.json({
+      backupCodes,
+      message: "New backup codes generated. Save them in a secure location.",
+    });
+  }));
+
   return httpServer;
+}
+
+function verifyTOTP(secret: string, code: string): boolean {
+  const crypto = require('crypto');
+  const period = 30;
+  const digits = 6;
+  const currentTime = Math.floor(Date.now() / 1000);
+  
+  for (let window = -1; window <= 1; window++) {
+    const timeStep = Math.floor(currentTime / period) + window;
+    const timeBuffer = Buffer.alloc(8);
+    timeBuffer.writeBigInt64BE(BigInt(timeStep));
+    
+    const secretBuffer = Buffer.from(secret, 'hex');
+    const hmac = crypto.createHmac('sha1', secretBuffer);
+    hmac.update(timeBuffer);
+    const hash = hmac.digest();
+    
+    const offset = hash[hash.length - 1] & 0xf;
+    const binary = 
+      ((hash[offset] & 0x7f) << 24) |
+      ((hash[offset + 1] & 0xff) << 16) |
+      ((hash[offset + 2] & 0xff) << 8) |
+      (hash[offset + 3] & 0xff);
+    
+    const otp = (binary % Math.pow(10, digits)).toString().padStart(digits, '0');
+    
+    if (otp === code) {
+      return true;
+    }
+  }
+  
+  return false;
 }

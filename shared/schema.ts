@@ -243,3 +243,81 @@ export const salesForecastSchema = z.object({
 });
 
 export type SalesForecast = z.infer<typeof salesForecastSchema>;
+
+// Meta Platform Connections (Facebook, Instagram, Messenger OAuth)
+export const platformConnections = pgTable("platform_connections", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  platform: text("platform").notNull(), // facebook, instagram, messenger
+  accessToken: text("access_token"),
+  refreshToken: text("refresh_token"),
+  tokenExpiresAt: timestamp("token_expires_at"),
+  pageId: text("page_id"),
+  pageName: text("page_name"),
+  pageAccessToken: text("page_access_token"),
+  instagramAccountId: text("instagram_account_id"),
+  permissions: text("permissions").array().default(sql`'{}'::text[]`),
+  isConnected: boolean("is_connected").default(false),
+  connectionStatus: text("connection_status").default("disconnected"), // disconnected, pending, connected, error
+  lastError: text("last_error"),
+  connectedAt: timestamp("connected_at"),
+  lastSyncAt: timestamp("last_sync_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertPlatformConnectionSchema = createInsertSchema(platformConnections).omit({ 
+  id: true, 
+  createdAt: true, 
+  updatedAt: true 
+});
+export type InsertPlatformConnection = z.infer<typeof insertPlatformConnectionSchema>;
+export type PlatformConnection = typeof platformConnections.$inferSelect;
+
+// Webhook Events Log (for Meta webhook callbacks)
+export const webhookEvents = pgTable("webhook_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  platform: text("platform").notNull(),
+  eventType: text("event_type").notNull(), // message, comment, reaction, etc.
+  payload: jsonb("payload"),
+  processedAt: timestamp("processed_at"),
+  status: text("status").default("pending"), // pending, processed, failed
+  errorMessage: text("error_message"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertWebhookEventSchema = createInsertSchema(webhookEvents).omit({ 
+  id: true, 
+  createdAt: true 
+});
+export type InsertWebhookEvent = z.infer<typeof insertWebhookEventSchema>;
+export type WebhookEvent = typeof webhookEvents.$inferSelect;
+
+// Two-Factor Authentication (2FA) Setup
+export const twoFactorAuth = pgTable("two_factor_auth", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().unique(),
+  secret: text("secret").notNull(),
+  isEnabled: boolean("is_enabled").default(false),
+  backupCodes: text("backup_codes").array().default(sql`'{}'::text[]`),
+  lastUsedAt: timestamp("last_used_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertTwoFactorAuthSchema = createInsertSchema(twoFactorAuth).omit({ 
+  id: true, 
+  createdAt: true,
+  updatedAt: true 
+});
+export type InsertTwoFactorAuth = z.infer<typeof insertTwoFactorAuthSchema>;
+export type TwoFactorAuth = typeof twoFactorAuth.$inferSelect;
+
+// 2FA Settings Schema (for client-side state)
+export const twoFactorSettingsSchema = z.object({
+  isEnabled: z.boolean(),
+  hasBackupCodes: z.boolean(),
+  lastUsedAt: z.string().nullable(),
+});
+
+export type TwoFactorSettings = z.infer<typeof twoFactorSettingsSchema>;

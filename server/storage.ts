@@ -20,6 +20,13 @@ import {
   type PipelineStage,
   type InsertPipelineStage,
   type SalesForecast,
+  type PlatformConnection,
+  type InsertPlatformConnection,
+  type WebhookEvent,
+  type InsertWebhookEvent,
+  type TwoFactorAuth,
+  type InsertTwoFactorAuth,
+  type TwoFactorSettings,
   users,
   posts,
   replies,
@@ -29,9 +36,12 @@ import {
   salesReps,
   opportunities,
   pipelineStages,
+  platformConnections,
+  webhookEvents,
+  twoFactorAuth,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, asc } from "drizzle-orm";
+import { eq, desc, asc, and } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -91,6 +101,27 @@ export interface IStorage {
 
   // Forecast methods
   getSalesForecast(): Promise<SalesForecast>;
+
+  // Platform Connection methods
+  getPlatformConnections(userId: string): Promise<PlatformConnection[]>;
+  getPlatformConnection(id: string): Promise<PlatformConnection | undefined>;
+  getPlatformConnectionByUserAndPlatform(userId: string, platform: string): Promise<PlatformConnection | undefined>;
+  createPlatformConnection(connection: InsertPlatformConnection): Promise<PlatformConnection>;
+  updatePlatformConnection(id: string, connection: Partial<InsertPlatformConnection>): Promise<PlatformConnection | undefined>;
+  deletePlatformConnection(id: string): Promise<boolean>;
+
+  // Webhook Event methods
+  getWebhookEvents(): Promise<WebhookEvent[]>;
+  getWebhookEvent(id: string): Promise<WebhookEvent | undefined>;
+  createWebhookEvent(event: InsertWebhookEvent): Promise<WebhookEvent>;
+  updateWebhookEvent(id: string, event: Partial<InsertWebhookEvent>): Promise<WebhookEvent | undefined>;
+
+  // Two-Factor Authentication methods
+  getTwoFactorAuth(userId: string): Promise<TwoFactorAuth | undefined>;
+  createTwoFactorAuth(twoFactor: InsertTwoFactorAuth): Promise<TwoFactorAuth>;
+  updateTwoFactorAuth(userId: string, twoFactor: Partial<InsertTwoFactorAuth>): Promise<TwoFactorAuth | undefined>;
+  deleteTwoFactorAuth(userId: string): Promise<boolean>;
+  getTwoFactorSettings(userId: string): Promise<TwoFactorSettings>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -434,6 +465,102 @@ export class DatabaseStorage implements IStorage {
         value: stageValues[stage]?.value || 0,
         count: stageValues[stage]?.count || 0,
       })),
+    };
+  }
+
+  // Platform Connection methods
+  async getPlatformConnections(userId: string): Promise<PlatformConnection[]> {
+    return db.select().from(platformConnections).where(eq(platformConnections.userId, userId)).orderBy(desc(platformConnections.createdAt));
+  }
+
+  async getPlatformConnection(id: string): Promise<PlatformConnection | undefined> {
+    const result = await db.select().from(platformConnections).where(eq(platformConnections.id, id));
+    return result[0];
+  }
+
+  async getPlatformConnectionByUserAndPlatform(userId: string, platform: string): Promise<PlatformConnection | undefined> {
+    const result = await db.select().from(platformConnections).where(
+      and(
+        eq(platformConnections.userId, userId),
+        eq(platformConnections.platform, platform)
+      )
+    );
+    return result[0];
+  }
+
+  async createPlatformConnection(connection: InsertPlatformConnection): Promise<PlatformConnection> {
+    const result = await db.insert(platformConnections).values(connection).returning();
+    return result[0];
+  }
+
+  async updatePlatformConnection(id: string, connection: Partial<InsertPlatformConnection>): Promise<PlatformConnection | undefined> {
+    const updateData = { ...connection, updatedAt: new Date() };
+    const result = await db.update(platformConnections).set(updateData).where(eq(platformConnections.id, id)).returning();
+    return result[0];
+  }
+
+  async deletePlatformConnection(id: string): Promise<boolean> {
+    const result = await db.delete(platformConnections).where(eq(platformConnections.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Webhook Event methods
+  async getWebhookEvents(): Promise<WebhookEvent[]> {
+    return db.select().from(webhookEvents).orderBy(desc(webhookEvents.createdAt)).limit(100);
+  }
+
+  async getWebhookEvent(id: string): Promise<WebhookEvent | undefined> {
+    const result = await db.select().from(webhookEvents).where(eq(webhookEvents.id, id));
+    return result[0];
+  }
+
+  async createWebhookEvent(event: InsertWebhookEvent): Promise<WebhookEvent> {
+    const result = await db.insert(webhookEvents).values(event).returning();
+    return result[0];
+  }
+
+  async updateWebhookEvent(id: string, event: Partial<InsertWebhookEvent>): Promise<WebhookEvent | undefined> {
+    const result = await db.update(webhookEvents).set(event).where(eq(webhookEvents.id, id)).returning();
+    return result[0];
+  }
+
+  // Two-Factor Authentication methods
+  async getTwoFactorAuth(userId: string): Promise<TwoFactorAuth | undefined> {
+    const result = await db.select().from(twoFactorAuth).where(eq(twoFactorAuth.userId, userId));
+    return result[0];
+  }
+
+  async createTwoFactorAuth(twoFactor: InsertTwoFactorAuth): Promise<TwoFactorAuth> {
+    const result = await db.insert(twoFactorAuth).values(twoFactor).returning();
+    return result[0];
+  }
+
+  async updateTwoFactorAuth(userId: string, twoFactor: Partial<InsertTwoFactorAuth>): Promise<TwoFactorAuth | undefined> {
+    const updateData = { ...twoFactor, updatedAt: new Date() };
+    const result = await db.update(twoFactorAuth).set(updateData).where(eq(twoFactorAuth.userId, userId)).returning();
+    return result[0];
+  }
+
+  async deleteTwoFactorAuth(userId: string): Promise<boolean> {
+    const result = await db.delete(twoFactorAuth).where(eq(twoFactorAuth.userId, userId)).returning();
+    return result.length > 0;
+  }
+
+  async getTwoFactorSettings(userId: string): Promise<TwoFactorSettings> {
+    const twoFactorRecord = await this.getTwoFactorAuth(userId);
+    
+    if (!twoFactorRecord) {
+      return {
+        isEnabled: false,
+        hasBackupCodes: false,
+        lastUsedAt: null,
+      };
+    }
+    
+    return {
+      isEnabled: twoFactorRecord.isEnabled ?? false,
+      hasBackupCodes: (twoFactorRecord.backupCodes?.length ?? 0) > 0,
+      lastUsedAt: twoFactorRecord.lastUsedAt?.toISOString() ?? null,
     };
   }
 }
