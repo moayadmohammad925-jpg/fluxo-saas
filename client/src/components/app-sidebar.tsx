@@ -23,6 +23,7 @@ import {
   Settings,
   Zap,
   LogOut,
+  Kanban,
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
@@ -32,6 +33,7 @@ export function AppSidebar() {
 
   const menuItems = [
     { icon: LayoutDashboard, label: t("dashboard.overview"), path: "/dashboard" },
+    { icon: Kanban, label: isRTL ? "خط المبيعات" : "Sales Pipeline", path: "/dashboard/sales-pipeline" },
     { icon: FileText, label: t("dashboard.posts"), path: "/dashboard/posts" },
     { icon: MessageSquare, label: t("dashboard.replies"), path: "/dashboard/replies" },
     { icon: Key, label: t("dashboard.keywords"), path: "/dashboard/keywords" },
