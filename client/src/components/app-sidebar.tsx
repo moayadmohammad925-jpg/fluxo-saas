@@ -26,6 +26,7 @@ import {
   Kanban,
   TrendingUp,
   PieChart,
+  Users,
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
@@ -38,6 +39,7 @@ export function AppSidebar() {
     { icon: PieChart, label: isRTL ? "لوحة التنفيذية" : "Executive Dashboard", path: "/dashboard/executive" },
     { icon: Kanban, label: isRTL ? "خط المبيعات" : "Sales Pipeline", path: "/dashboard/sales-pipeline" },
     { icon: TrendingUp, label: isRTL ? "توقعات الإيرادات" : "Revenue Forecast", path: "/dashboard/revenue-forecast" },
+    { icon: Users, label: isRTL ? "فريق المبيعات" : "Sales Team", path: "/dashboard/sales-team" },
     { icon: FileText, label: t("dashboard.posts"), path: "/dashboard/posts" },
     { icon: MessageSquare, label: t("dashboard.replies"), path: "/dashboard/replies" },
     { icon: Key, label: t("dashboard.keywords"), path: "/dashboard/keywords" },

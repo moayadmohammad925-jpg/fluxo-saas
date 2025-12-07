@@ -319,5 +319,38 @@ export async function registerRoutes(
     res.json(forecast);
   });
 
+  // Sales Rep Performance API
+  app.get("/api/sales-reps-performance", async (_req, res) => {
+    const salesReps = await storage.getSalesReps();
+    const opportunities = await storage.getOpportunities();
+    
+    const repPerformance = salesReps.map(rep => {
+      const repOpps = opportunities.filter(o => o.salesRepId === rep.id);
+      const wonOpps = repOpps.filter(o => o.stage === 'closed_won');
+      const lostOpps = repOpps.filter(o => o.stage === 'closed_lost');
+      const activeOpps = repOpps.filter(o => o.stage !== 'closed_won' && o.stage !== 'closed_lost');
+      
+      const totalRevenue = wonOpps.reduce((sum, o) => sum + o.dealValue, 0);
+      const pipelineValue = activeOpps.reduce((sum, o) => sum + o.dealValue, 0);
+      const totalClosed = wonOpps.length + lostOpps.length;
+      const winRate = totalClosed > 0 ? Math.round((wonOpps.length / totalClosed) * 100) : 0;
+      const avgDealSize = wonOpps.length > 0 ? Math.round(totalRevenue / wonOpps.length) : 0;
+      
+      return {
+        ...rep,
+        totalDeals: repOpps.length,
+        activeDeals: activeOpps.length,
+        wonDeals: wonOpps.length,
+        lostDeals: lostOpps.length,
+        totalRevenue,
+        pipelineValue,
+        winRate,
+        avgDealSize,
+      };
+    });
+    
+    res.json(repPerformance);
+  });
+
   return httpServer;
 }
