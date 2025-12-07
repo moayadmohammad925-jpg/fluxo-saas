@@ -352,5 +352,183 @@ export async function registerRoutes(
     res.json(repPerformance);
   });
 
+  // Historical Trend Analysis API
+  app.get("/api/historical-trends", async (_req, res) => {
+    const opportunities = await storage.getOpportunities();
+    const stages = await storage.getPipelineStages();
+    
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const previousYear = currentYear - 1;
+    
+    // Build stage probability map
+    const stageProbabilityMap: Record<string, number> = {};
+    stages.forEach(s => {
+      stageProbabilityMap[s.name.toLowerCase().replace(/\s+/g, '_')] = s.defaultProbability;
+    });
+    
+    // Group opportunities by month and year based on closedAt for closed deals, createdAt for others
+    const monthlyData: Record<string, { 
+      year: number; 
+      month: number; 
+      deals: number; 
+      revenue: number; 
+      weightedRevenue: number;
+      wonDeals: number; 
+      lostDeals: number; 
+      pipelineValue: number;
+      weightedPipelineValue: number;
+    }> = {};
+    
+    // Initialize months for current and previous year
+    for (let y = previousYear; y <= currentYear; y++) {
+      for (let m = 0; m < 12; m++) {
+        const key = `${y}-${m}`;
+        monthlyData[key] = { year: y, month: m, deals: 0, revenue: 0, weightedRevenue: 0, wonDeals: 0, lostDeals: 0, pipelineValue: 0, weightedPipelineValue: 0 };
+      }
+    }
+    
+    // Process opportunities - use closedAt for closed deals, createdAt for open deals
+    opportunities.forEach(opp => {
+      let dateToUse: Date | null = null;
+      
+      if ((opp.stage === 'closed_won' || opp.stage === 'closed_lost') && opp.closedAt) {
+        dateToUse = new Date(opp.closedAt);
+      } else if (opp.createdAt) {
+        dateToUse = new Date(opp.createdAt);
+      }
+      
+      // Skip if no valid date
+      if (!dateToUse) return;
+      
+      const year = dateToUse.getFullYear();
+      const month = dateToUse.getMonth();
+      const key = `${year}-${month}`;
+      
+      if (monthlyData[key]) {
+        monthlyData[key].deals++;
+        monthlyData[key].pipelineValue += opp.dealValue;
+        
+        // Calculate weighted pipeline value using stage probability
+        const probability = opp.probability || stageProbabilityMap[opp.stage] || 0;
+        monthlyData[key].weightedPipelineValue += Math.round(opp.dealValue * probability / 100);
+        
+        if (opp.stage === 'closed_won') {
+          monthlyData[key].wonDeals++;
+          monthlyData[key].revenue += opp.dealValue;
+          monthlyData[key].weightedRevenue += opp.dealValue;
+        } else if (opp.stage === 'closed_lost') {
+          monthlyData[key].lostDeals++;
+        } else {
+          monthlyData[key].weightedRevenue += Math.round(opp.dealValue * probability / 100);
+        }
+      }
+    });
+    
+    // Convert to array and format - month indices for localization
+    const monthIndices = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    
+    const currentYearData = Object.values(monthlyData)
+      .filter(d => d.year === currentYear)
+      .sort((a, b) => a.month - b.month)
+      .map(d => ({
+        monthIndex: d.month,
+        deals: d.deals,
+        revenue: d.revenue,
+        weightedRevenue: d.weightedRevenue,
+        wonDeals: d.wonDeals,
+        lostDeals: d.lostDeals,
+        pipelineValue: d.pipelineValue,
+        weightedPipelineValue: d.weightedPipelineValue,
+      }));
+    
+    const previousYearData = Object.values(monthlyData)
+      .filter(d => d.year === previousYear)
+      .sort((a, b) => a.month - b.month)
+      .map(d => ({
+        monthIndex: d.month,
+        deals: d.deals,
+        revenue: d.revenue,
+        weightedRevenue: d.weightedRevenue,
+        wonDeals: d.wonDeals,
+        lostDeals: d.lostDeals,
+        pipelineValue: d.pipelineValue,
+        weightedPipelineValue: d.weightedPipelineValue,
+      }));
+    
+    // Year-over-year comparison
+    const yoyComparison = currentYearData.map((curr, idx) => {
+      const prev = previousYearData[idx];
+      return {
+        monthIndex: curr.monthIndex,
+        currentDeals: curr.deals,
+        previousDeals: prev?.deals || 0,
+        currentRevenue: curr.revenue,
+        previousRevenue: prev?.revenue || 0,
+        currentWeightedRevenue: curr.weightedRevenue,
+        previousWeightedRevenue: prev?.weightedRevenue || 0,
+        dealsGrowth: prev?.deals > 0 ? Math.round(((curr.deals - prev.deals) / prev.deals) * 100) : (curr.deals > 0 ? 100 : 0),
+        revenueGrowth: prev?.revenue > 0 ? Math.round(((curr.revenue - prev.revenue) / prev.revenue) * 100) : (curr.revenue > 0 ? 100 : 0),
+      };
+    });
+    
+    // Calculate cumulative totals - only count opportunities with valid dates
+    const currentYearOpps = opportunities.filter(o => {
+      if ((o.stage === 'closed_won' || o.stage === 'closed_lost') && o.closedAt) {
+        return new Date(o.closedAt).getFullYear() === currentYear;
+      }
+      return o.createdAt && new Date(o.createdAt).getFullYear() === currentYear;
+    });
+    
+    const previousYearOpps = opportunities.filter(o => {
+      if ((o.stage === 'closed_won' || o.stage === 'closed_lost') && o.closedAt) {
+        return new Date(o.closedAt).getFullYear() === previousYear;
+      }
+      return o.createdAt && new Date(o.createdAt).getFullYear() === previousYear;
+    });
+    
+    const currentYearTotals = {
+      deals: currentYearOpps.length,
+      revenue: currentYearOpps.filter(o => o.stage === 'closed_won').reduce((sum, o) => sum + o.dealValue, 0),
+      weightedRevenue: currentYearOpps.reduce((sum, o) => {
+        if (o.stage === 'closed_won') return sum + o.dealValue;
+        const prob = o.probability || stageProbabilityMap[o.stage] || 0;
+        return sum + Math.round(o.dealValue * prob / 100);
+      }, 0),
+      wonDeals: currentYearOpps.filter(o => o.stage === 'closed_won').length,
+    };
+    
+    const previousYearTotals = {
+      deals: previousYearOpps.length,
+      revenue: previousYearOpps.filter(o => o.stage === 'closed_won').reduce((sum, o) => sum + o.dealValue, 0),
+      weightedRevenue: previousYearOpps.reduce((sum, o) => {
+        if (o.stage === 'closed_won') return sum + o.dealValue;
+        const prob = o.probability || stageProbabilityMap[o.stage] || 0;
+        return sum + Math.round(o.dealValue * prob / 100);
+      }, 0),
+      wonDeals: previousYearOpps.filter(o => o.stage === 'closed_won').length,
+    };
+    
+    // Stage probability weights
+    const stageWeights = stages.map(s => ({
+      id: s.id,
+      name: s.name,
+      order: s.order,
+      defaultProbability: s.defaultProbability,
+      color: s.color,
+    }));
+    
+    res.json({
+      currentYear,
+      previousYear,
+      currentYearData,
+      previousYearData,
+      yoyComparison,
+      currentYearTotals,
+      previousYearTotals,
+      stageWeights,
+    });
+  });
+
   return httpServer;
 }

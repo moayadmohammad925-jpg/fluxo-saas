@@ -21,6 +21,7 @@ import SalesPipeline from "@/pages/sales-pipeline";
 import RevenueForecast from "@/pages/revenue-forecast";
 import ExecutiveDashboard from "@/pages/executive-dashboard";
 import SalesTeam from "@/pages/sales-team";
+import HistoricalTrends from "@/pages/historical-trends";
 
 function DashboardLayout({ children }: { children: React.ReactNode }) {
   const style = {
@@ -103,6 +104,11 @@ function Router() {
       <Route path="/dashboard/sales-team">
         <DashboardLayout>
           <SalesTeam />
+        </DashboardLayout>
+      </Route>
+      <Route path="/dashboard/historical-trends">
+        <DashboardLayout>
+          <HistoricalTrends />
         </DashboardLayout>
       </Route>
       <Route component={NotFound} />
