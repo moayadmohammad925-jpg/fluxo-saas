@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
 import { LanguageProvider } from "@/lib/language-context";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { ErrorBoundary } from "@/components/error-boundary";
 import { AppSidebar } from "@/components/app-sidebar";
 import { ThemeToggle } from "@/components/theme-toggle";
 import NotFound from "@/pages/not-found";
@@ -122,8 +123,10 @@ function App() {
       <ThemeProvider>
         <LanguageProvider>
           <TooltipProvider>
-            <Toaster />
-            <Router />
+            <ErrorBoundary>
+              <Toaster />
+              <Router />
+            </ErrorBoundary>
           </TooltipProvider>
         </LanguageProvider>
       </ThemeProvider>

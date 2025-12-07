@@ -1,4 +1,4 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import {
@@ -13,161 +13,171 @@ import {
   insertPipelineStageSchema,
 } from "@shared/schema";
 
+// Async handler wrapper to catch errors and forward to error middleware
+const asyncHandler = (fn: (req: Request, res: Response, next: NextFunction) => Promise<any>) => 
+  (req: Request, res: Response, next: NextFunction) => {
+    Promise.resolve(fn(req, res, next)).catch(next);
+  };
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
 
-  app.get("/api/posts", async (_req, res) => {
+  // Posts API
+  app.get("/api/posts", asyncHandler(async (_req, res) => {
     const posts = await storage.getPosts();
     res.json(posts);
-  });
+  }));
 
-  app.get("/api/posts/:id", async (req, res) => {
+  app.get("/api/posts/:id", asyncHandler(async (req, res) => {
     const post = await storage.getPost(req.params.id);
     if (!post) {
       return res.status(404).json({ message: "Post not found" });
     }
     res.json(post);
-  });
+  }));
 
-  app.post("/api/posts", async (req, res) => {
+  app.post("/api/posts", asyncHandler(async (req, res) => {
     const result = insertPostSchema.safeParse(req.body);
     if (!result.success) {
       return res.status(400).json({ message: "Invalid post data", errors: result.error.errors });
     }
     const post = await storage.createPost(result.data);
     res.status(201).json(post);
-  });
+  }));
 
-  app.patch("/api/posts/:id", async (req, res) => {
+  app.patch("/api/posts/:id", asyncHandler(async (req, res) => {
     const post = await storage.updatePost(req.params.id, req.body);
     if (!post) {
       return res.status(404).json({ message: "Post not found" });
     }
     res.json(post);
-  });
+  }));
 
-  app.delete("/api/posts/:id", async (req, res) => {
+  app.delete("/api/posts/:id", asyncHandler(async (req, res) => {
     const deleted = await storage.deletePost(req.params.id);
     if (!deleted) {
       return res.status(404).json({ message: "Post not found" });
     }
     res.status(204).send();
-  });
+  }));
 
-  app.get("/api/replies", async (_req, res) => {
+  // Replies API
+  app.get("/api/replies", asyncHandler(async (_req, res) => {
     const replies = await storage.getReplies();
     res.json(replies);
-  });
+  }));
 
-  app.get("/api/replies/:id", async (req, res) => {
+  app.get("/api/replies/:id", asyncHandler(async (req, res) => {
     const reply = await storage.getReply(req.params.id);
     if (!reply) {
       return res.status(404).json({ message: "Reply not found" });
     }
     res.json(reply);
-  });
+  }));
 
-  app.post("/api/replies", async (req, res) => {
+  app.post("/api/replies", asyncHandler(async (req, res) => {
     const result = insertReplySchema.safeParse(req.body);
     if (!result.success) {
       return res.status(400).json({ message: "Invalid reply data", errors: result.error.errors });
     }
     const reply = await storage.createReply(result.data);
     res.status(201).json(reply);
-  });
+  }));
 
-  app.patch("/api/replies/:id", async (req, res) => {
+  app.patch("/api/replies/:id", asyncHandler(async (req, res) => {
     const reply = await storage.updateReply(req.params.id, req.body);
     if (!reply) {
       return res.status(404).json({ message: "Reply not found" });
     }
     res.json(reply);
-  });
+  }));
 
-  app.delete("/api/replies/:id", async (req, res) => {
+  app.delete("/api/replies/:id", asyncHandler(async (req, res) => {
     const deleted = await storage.deleteReply(req.params.id);
     if (!deleted) {
       return res.status(404).json({ message: "Reply not found" });
     }
     res.status(204).send();
-  });
+  }));
 
-  app.get("/api/keywords", async (_req, res) => {
+  // Keywords API
+  app.get("/api/keywords", asyncHandler(async (_req, res) => {
     const keywords = await storage.getKeywords();
     res.json(keywords);
-  });
+  }));
 
-  app.get("/api/keywords/:id", async (req, res) => {
+  app.get("/api/keywords/:id", asyncHandler(async (req, res) => {
     const keyword = await storage.getKeyword(req.params.id);
     if (!keyword) {
       return res.status(404).json({ message: "Keyword not found" });
     }
     res.json(keyword);
-  });
+  }));
 
-  app.post("/api/keywords", async (req, res) => {
+  app.post("/api/keywords", asyncHandler(async (req, res) => {
     const result = insertKeywordSchema.safeParse(req.body);
     if (!result.success) {
       return res.status(400).json({ message: "Invalid keyword data", errors: result.error.errors });
     }
     const keyword = await storage.createKeyword(result.data);
     res.status(201).json(keyword);
-  });
+  }));
 
-  app.patch("/api/keywords/:id", async (req, res) => {
+  app.patch("/api/keywords/:id", asyncHandler(async (req, res) => {
     const keyword = await storage.updateKeyword(req.params.id, req.body);
     if (!keyword) {
       return res.status(404).json({ message: "Keyword not found" });
     }
     res.json(keyword);
-  });
+  }));
 
-  app.delete("/api/keywords/:id", async (req, res) => {
+  app.delete("/api/keywords/:id", asyncHandler(async (req, res) => {
     const deleted = await storage.deleteKeyword(req.params.id);
     if (!deleted) {
       return res.status(404).json({ message: "Keyword not found" });
     }
     res.status(204).send();
-  });
+  }));
 
-  app.get("/api/conversations", async (_req, res) => {
+  // Conversations API
+  app.get("/api/conversations", asyncHandler(async (_req, res) => {
     const conversations = await storage.getConversations();
     res.json(conversations);
-  });
+  }));
 
-  app.get("/api/conversations/:id", async (req, res) => {
+  app.get("/api/conversations/:id", asyncHandler(async (req, res) => {
     const conversation = await storage.getConversation(req.params.id);
     if (!conversation) {
       return res.status(404).json({ message: "Conversation not found" });
     }
     res.json(conversation);
-  });
+  }));
 
-  app.post("/api/conversations", async (req, res) => {
+  app.post("/api/conversations", asyncHandler(async (req, res) => {
     const result = insertConversationSchema.safeParse(req.body);
     if (!result.success) {
       return res.status(400).json({ message: "Invalid conversation data", errors: result.error.errors });
     }
     const conversation = await storage.createConversation(result.data);
     res.status(201).json(conversation);
-  });
+  }));
 
-  app.patch("/api/conversations/:id", async (req, res) => {
+  app.patch("/api/conversations/:id", asyncHandler(async (req, res) => {
     const conversation = await storage.updateConversation(req.params.id, req.body);
     if (!conversation) {
       return res.status(404).json({ message: "Conversation not found" });
     }
     res.json(conversation);
-  });
+  }));
 
-  app.get("/api/conversations/:id/messages", async (req, res) => {
+  app.get("/api/conversations/:id/messages", asyncHandler(async (req, res) => {
     const messages = await storage.getMessages(req.params.id);
     res.json(messages);
-  });
+  }));
 
-  app.post("/api/conversations/:id/messages", async (req, res) => {
+  app.post("/api/conversations/:id/messages", asyncHandler(async (req, res) => {
     const messageData = { ...req.body, conversationId: req.params.id };
     const result = insertMessageSchema.safeParse(messageData);
     if (!result.success) {
@@ -175,152 +185,154 @@ export async function registerRoutes(
     }
     const message = await storage.createMessage(result.data);
     res.status(201).json(message);
-  });
+  }));
 
-  app.get("/api/analytics", async (_req, res) => {
+  // Analytics API
+  app.get("/api/analytics", asyncHandler(async (_req, res) => {
     const analytics = await storage.getAnalytics();
     res.json(analytics);
-  });
+  }));
 
-  app.get("/api/settings", async (_req, res) => {
+  // Settings API
+  app.get("/api/settings", asyncHandler(async (_req, res) => {
     const settings = await storage.getSettings();
     res.json(settings);
-  });
+  }));
 
-  app.patch("/api/settings", async (req, res) => {
+  app.patch("/api/settings", asyncHandler(async (req, res) => {
     const result = settingsSchema.partial().safeParse(req.body);
     if (!result.success) {
       return res.status(400).json({ message: "Invalid settings data", errors: result.error.errors });
     }
     const settings = await storage.updateSettings(result.data);
     res.json(settings);
-  });
+  }));
 
   // Sales Reps API
-  app.get("/api/sales-reps", async (_req, res) => {
+  app.get("/api/sales-reps", asyncHandler(async (_req, res) => {
     const salesReps = await storage.getSalesReps();
     res.json(salesReps);
-  });
+  }));
 
-  app.get("/api/sales-reps/:id", async (req, res) => {
+  app.get("/api/sales-reps/:id", asyncHandler(async (req, res) => {
     const salesRep = await storage.getSalesRep(req.params.id);
     if (!salesRep) {
       return res.status(404).json({ message: "Sales rep not found" });
     }
     res.json(salesRep);
-  });
+  }));
 
-  app.post("/api/sales-reps", async (req, res) => {
+  app.post("/api/sales-reps", asyncHandler(async (req, res) => {
     const result = insertSalesRepSchema.safeParse(req.body);
     if (!result.success) {
       return res.status(400).json({ message: "Invalid sales rep data", errors: result.error.errors });
     }
     const salesRep = await storage.createSalesRep(result.data);
     res.status(201).json(salesRep);
-  });
+  }));
 
-  app.patch("/api/sales-reps/:id", async (req, res) => {
+  app.patch("/api/sales-reps/:id", asyncHandler(async (req, res) => {
     const salesRep = await storage.updateSalesRep(req.params.id, req.body);
     if (!salesRep) {
       return res.status(404).json({ message: "Sales rep not found" });
     }
     res.json(salesRep);
-  });
+  }));
 
-  app.delete("/api/sales-reps/:id", async (req, res) => {
+  app.delete("/api/sales-reps/:id", asyncHandler(async (req, res) => {
     const deleted = await storage.deleteSalesRep(req.params.id);
     if (!deleted) {
       return res.status(404).json({ message: "Sales rep not found" });
     }
     res.status(204).send();
-  });
+  }));
 
   // Opportunities API
-  app.get("/api/opportunities", async (_req, res) => {
+  app.get("/api/opportunities", asyncHandler(async (_req, res) => {
     const opportunities = await storage.getOpportunities();
     res.json(opportunities);
-  });
+  }));
 
-  app.get("/api/opportunities/:id", async (req, res) => {
+  app.get("/api/opportunities/:id", asyncHandler(async (req, res) => {
     const opportunity = await storage.getOpportunity(req.params.id);
     if (!opportunity) {
       return res.status(404).json({ message: "Opportunity not found" });
     }
     res.json(opportunity);
-  });
+  }));
 
-  app.post("/api/opportunities", async (req, res) => {
+  app.post("/api/opportunities", asyncHandler(async (req, res) => {
     const result = insertOpportunitySchema.safeParse(req.body);
     if (!result.success) {
       return res.status(400).json({ message: "Invalid opportunity data", errors: result.error.errors });
     }
     const opportunity = await storage.createOpportunity(result.data);
     res.status(201).json(opportunity);
-  });
+  }));
 
-  app.patch("/api/opportunities/:id", async (req, res) => {
+  app.patch("/api/opportunities/:id", asyncHandler(async (req, res) => {
     const opportunity = await storage.updateOpportunity(req.params.id, req.body);
     if (!opportunity) {
       return res.status(404).json({ message: "Opportunity not found" });
     }
     res.json(opportunity);
-  });
+  }));
 
-  app.delete("/api/opportunities/:id", async (req, res) => {
+  app.delete("/api/opportunities/:id", asyncHandler(async (req, res) => {
     const deleted = await storage.deleteOpportunity(req.params.id);
     if (!deleted) {
       return res.status(404).json({ message: "Opportunity not found" });
     }
     res.status(204).send();
-  });
+  }));
 
   // Pipeline Stages API
-  app.get("/api/pipeline-stages", async (_req, res) => {
+  app.get("/api/pipeline-stages", asyncHandler(async (_req, res) => {
     const stages = await storage.getPipelineStages();
     res.json(stages);
-  });
+  }));
 
-  app.get("/api/pipeline-stages/:id", async (req, res) => {
+  app.get("/api/pipeline-stages/:id", asyncHandler(async (req, res) => {
     const stage = await storage.getPipelineStage(req.params.id);
     if (!stage) {
       return res.status(404).json({ message: "Pipeline stage not found" });
     }
     res.json(stage);
-  });
+  }));
 
-  app.post("/api/pipeline-stages", async (req, res) => {
+  app.post("/api/pipeline-stages", asyncHandler(async (req, res) => {
     const result = insertPipelineStageSchema.safeParse(req.body);
     if (!result.success) {
       return res.status(400).json({ message: "Invalid pipeline stage data", errors: result.error.errors });
     }
     const stage = await storage.createPipelineStage(result.data);
     res.status(201).json(stage);
-  });
+  }));
 
-  app.patch("/api/pipeline-stages/:id", async (req, res) => {
+  app.patch("/api/pipeline-stages/:id", asyncHandler(async (req, res) => {
     const stage = await storage.updatePipelineStage(req.params.id, req.body);
     if (!stage) {
       return res.status(404).json({ message: "Pipeline stage not found" });
     }
     res.json(stage);
-  });
+  }));
 
-  app.delete("/api/pipeline-stages/:id", async (req, res) => {
+  app.delete("/api/pipeline-stages/:id", asyncHandler(async (req, res) => {
     const deleted = await storage.deletePipelineStage(req.params.id);
     if (!deleted) {
       return res.status(404).json({ message: "Pipeline stage not found" });
     }
     res.status(204).send();
-  });
+  }));
 
   // Sales Forecast API
-  app.get("/api/sales-forecast", async (_req, res) => {
+  app.get("/api/sales-forecast", asyncHandler(async (_req, res) => {
     const forecast = await storage.getSalesForecast();
     res.json(forecast);
-  });
+  }));
 
   // Sales Rep Performance API
-  app.get("/api/sales-reps-performance", async (_req, res) => {
+  app.get("/api/sales-reps-performance", asyncHandler(async (_req, res) => {
     const salesReps = await storage.getSalesReps();
     const opportunities = await storage.getOpportunities();
     
@@ -350,10 +362,10 @@ export async function registerRoutes(
     });
     
     res.json(repPerformance);
-  });
+  }));
 
   // Historical Trend Analysis API
-  app.get("/api/historical-trends", async (_req, res) => {
+  app.get("/api/historical-trends", asyncHandler(async (_req, res) => {
     const opportunities = await storage.getOpportunities();
     const stages = await storage.getPipelineStages();
     
@@ -424,9 +436,6 @@ export async function registerRoutes(
         }
       }
     });
-    
-    // Convert to array and format - month indices for localization
-    const monthIndices = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
     
     const currentYearData = Object.values(monthlyData)
       .filter(d => d.year === currentYear)
@@ -528,7 +537,7 @@ export async function registerRoutes(
       previousYearTotals,
       stageWeights,
     });
-  });
+  }));
 
   return httpServer;
 }

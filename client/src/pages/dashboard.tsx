@@ -1,6 +1,8 @@
 import { useLanguage } from "@/lib/language-context";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useQuery } from "@tanstack/react-query";
 import { 
   MessageSquare, 
   Bot, 
@@ -9,76 +11,122 @@ import {
   Users,
   Zap,
   ArrowUpRight,
-  ArrowDownRight
+  ArrowDownRight,
+  AlertCircle
 } from "lucide-react";
 import { SiFacebook, SiInstagram, SiMessenger } from "react-icons/si";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 
-const dailyData = [
-  { name: "Mon", conversations: 45, aiReplies: 40 },
-  { name: "Tue", conversations: 52, aiReplies: 48 },
-  { name: "Wed", conversations: 38, aiReplies: 35 },
-  { name: "Thu", conversations: 65, aiReplies: 60 },
-  { name: "Fri", conversations: 72, aiReplies: 68 },
-  { name: "Sat", conversations: 55, aiReplies: 50 },
-  { name: "Sun", conversations: 48, aiReplies: 44 },
-];
+interface Analytics {
+  totalConversations: number;
+  aiHandledPercentage: number;
+  averageResponseTime: number;
+  sentimentBreakdown: {
+    positive: number;
+    neutral: number;
+    negative: number;
+  };
+  platformBreakdown: {
+    facebook: number;
+    instagram: number;
+    messenger: number;
+  };
+  topKeywords: Array<{ keyword: string; count: number }>;
+  dailyStats: Array<{
+    date: string;
+    conversations: number;
+    aiReplies: number;
+    manualReplies: number;
+  }>;
+}
 
-const sentimentData = [
-  { name: "Positive", value: 65, color: "hsl(var(--chart-2))" },
-  { name: "Neutral", value: 25, color: "hsl(var(--chart-4))" },
-  { name: "Negative", value: 10, color: "hsl(var(--chart-5))" },
-];
-
-const platformData = [
-  { platform: "Facebook", icon: SiFacebook, color: "#1877F2", conversations: 245, percentage: 45 },
-  { platform: "Instagram", icon: SiInstagram, color: "#E4405F", conversations: 189, percentage: 35 },
-  { platform: "Messenger", icon: SiMessenger, color: "#0084FF", conversations: 108, percentage: 20 },
-];
-
-const recentConversations = [
-  { name: "Ahmed Mohamed", platform: "facebook", message: "كم سعر المنتج؟", time: "2m ago", sentiment: "positive" },
-  { name: "Sarah Johnson", platform: "instagram", message: "Do you ship internationally?", time: "5m ago", sentiment: "neutral" },
-  { name: "محمد علي", platform: "messenger", message: "هل يوجد ضمان؟", time: "12m ago", sentiment: "positive" },
-  { name: "John Smith", platform: "facebook", message: "Product not as described", time: "25m ago", sentiment: "negative" },
-];
+interface Conversation {
+  id: string;
+  customerName: string;
+  platform: string;
+  lastMessage: string;
+  sentiment: string;
+  updatedAt: string;
+}
 
 export default function Dashboard() {
   const { t, isRTL } = useLanguage();
 
-  const stats = [
+  const { data: analytics, isLoading: analyticsLoading, error: analyticsError } = useQuery<Analytics>({
+    queryKey: ["/api/analytics"],
+  });
+
+  const { data: conversations, isLoading: conversationsLoading } = useQuery<Conversation[]>({
+    queryKey: ["/api/conversations"],
+  });
+
+  const getTimeAgo = (dateStr: string) => {
+    const date = new Date(dateStr);
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    
+    if (diffMins < 1) return isRTL ? "الآن" : "just now";
+    if (diffMins < 60) return isRTL ? `${diffMins} د` : `${diffMins}m ago`;
+    const diffHours = Math.floor(diffMins / 60);
+    if (diffHours < 24) return isRTL ? `${diffHours} س` : `${diffHours}h ago`;
+    const diffDays = Math.floor(diffHours / 24);
+    return isRTL ? `${diffDays} ي` : `${diffDays}d ago`;
+  };
+
+  const stats = analytics ? [
     { 
       label: t("analytics.totalConversations"), 
-      value: "542", 
+      value: analytics.totalConversations.toString(), 
       change: "+12%", 
       positive: true, 
       icon: MessageSquare 
     },
     { 
       label: t("analytics.aiHandled"), 
-      value: "89%", 
+      value: `${analytics.aiHandledPercentage}%`, 
       change: "+5%", 
       positive: true, 
       icon: Bot 
     },
     { 
       label: t("analytics.avgResponseTime"), 
-      value: "2.3s", 
+      value: `${analytics.averageResponseTime}s`, 
       change: "-0.5s", 
       positive: true, 
       icon: Clock 
     },
     { 
-      label: isRTL ? "التحويلات" : "Conversions", 
-      value: "48", 
+      label: isRTL ? "إيجابي" : "Positive Sentiment", 
+      value: `${analytics.sentimentBreakdown.positive}%`, 
       change: "+8%", 
       positive: true, 
       icon: TrendingUp 
     },
-  ];
+  ] : [];
+
+  const dailyData = analytics?.dailyStats.map(stat => ({
+    name: stat.date,
+    conversations: stat.conversations,
+    aiReplies: stat.aiReplies,
+  })) || [];
+
+  const sentimentData = analytics ? [
+    { name: "Positive", value: analytics.sentimentBreakdown.positive, color: "hsl(var(--chart-2))" },
+    { name: "Neutral", value: analytics.sentimentBreakdown.neutral, color: "hsl(var(--chart-4))" },
+    { name: "Negative", value: analytics.sentimentBreakdown.negative, color: "hsl(var(--chart-5))" },
+  ] : [];
+
+  const platformData = analytics ? [
+    { platform: "Facebook", icon: SiFacebook, color: "#1877F2", conversations: analytics.platformBreakdown.facebook, percentage: Math.round((analytics.platformBreakdown.facebook / (analytics.platformBreakdown.facebook + analytics.platformBreakdown.instagram + analytics.platformBreakdown.messenger)) * 100) },
+    { platform: "Instagram", icon: SiInstagram, color: "#E4405F", conversations: analytics.platformBreakdown.instagram, percentage: Math.round((analytics.platformBreakdown.instagram / (analytics.platformBreakdown.facebook + analytics.platformBreakdown.instagram + analytics.platformBreakdown.messenger)) * 100) },
+    { platform: "Messenger", icon: SiMessenger, color: "#0084FF", conversations: analytics.platformBreakdown.messenger, percentage: Math.round((analytics.platformBreakdown.messenger / (analytics.platformBreakdown.facebook + analytics.platformBreakdown.instagram + analytics.platformBreakdown.messenger)) * 100) },
+  ] : [];
+
+  const recentConversations = conversations?.slice(0, 4) || [];
 
   const getPlatformIcon = (platform: string) => {
-    switch (platform) {
+    switch (platform.toLowerCase()) {
       case "facebook": return <SiFacebook className="w-4 h-4 text-[#1877F2]" />;
       case "instagram": return <SiInstagram className="w-4 h-4 text-[#E4405F]" />;
       case "messenger": return <SiMessenger className="w-4 h-4 text-[#0084FF]" />;
@@ -87,12 +135,30 @@ export default function Dashboard() {
   };
 
   const getSentimentColor = (sentiment: string) => {
-    switch (sentiment) {
+    switch (sentiment.toLowerCase()) {
       case "positive": return "text-chart-2";
       case "negative": return "text-chart-5";
       default: return "text-chart-4";
     }
   };
+
+  if (analyticsError) {
+    return (
+      <div className={`p-6 ${isRTL ? "font-arabic" : ""}`}>
+        <Card className="p-6 text-center">
+          <div className="flex justify-center mb-4">
+            <AlertCircle className="w-12 h-12 text-destructive" />
+          </div>
+          <h2 className="text-xl font-semibold mb-2">
+            {isRTL ? "فشل تحميل البيانات" : "Failed to load data"}
+          </h2>
+          <p className="text-muted-foreground">
+            {isRTL ? "يرجى المحاولة مرة أخرى لاحقاً" : "Please try again later"}
+          </p>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className={`p-6 space-y-6 ${isRTL ? "font-arabic" : ""}`}>
@@ -114,23 +180,38 @@ export default function Dashboard() {
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map((stat, index) => (
-          <Card key={index} className="p-4">
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <span className="text-sm text-muted-foreground">{stat.label}</span>
-              <stat.icon className="w-4 h-4 text-muted-foreground" />
-            </div>
-            <div className="flex items-end justify-between gap-2">
-              <span className="text-2xl font-bold" data-testid={`stat-value-${index}`}>
-                {stat.value}
-              </span>
-              <div className={`flex items-center gap-1 text-sm ${stat.positive ? "text-chart-2" : "text-chart-5"}`}>
-                {stat.positive ? <ArrowUpRight className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
-                {stat.change}
+        {analyticsLoading ? (
+          Array.from({ length: 4 }).map((_, index) => (
+            <Card key={index} className="p-4">
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-4 w-4" />
               </div>
-            </div>
-          </Card>
-        ))}
+              <div className="flex items-end justify-between gap-2">
+                <Skeleton className="h-8 w-16" />
+                <Skeleton className="h-4 w-12" />
+              </div>
+            </Card>
+          ))
+        ) : (
+          stats.map((stat, index) => (
+            <Card key={index} className="p-4">
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <span className="text-sm text-muted-foreground">{stat.label}</span>
+                <stat.icon className="w-4 h-4 text-muted-foreground" />
+              </div>
+              <div className="flex items-end justify-between gap-2">
+                <span className="text-2xl font-bold" data-testid={`stat-value-${index}`}>
+                  {stat.value}
+                </span>
+                <div className={`flex items-center gap-1 text-sm ${stat.positive ? "text-chart-2" : "text-chart-5"}`}>
+                  {stat.positive ? <ArrowUpRight className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
+                  {stat.change}
+                </div>
+              </div>
+            </Card>
+          ))
+        )}
       </div>
 
       {/* Charts Row */}
@@ -140,33 +221,41 @@ export default function Dashboard() {
           <h3 className="text-lg font-semibold mb-4">
             {isRTL ? "المحادثات هذا الأسبوع" : "Conversations This Week"}
           </h3>
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={dailyData}>
-                <XAxis dataKey="name" axisLine={false} tickLine={false} />
-                <YAxis axisLine={false} tickLine={false} />
-                <Tooltip 
-                  contentStyle={{ 
-                    backgroundColor: "hsl(var(--card))", 
-                    border: "1px solid hsl(var(--border))",
-                    borderRadius: "8px"
-                  }} 
-                />
-                <Bar dataKey="conversations" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="aiReplies" fill="hsl(var(--chart-2))" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="flex items-center justify-center gap-6 mt-4">
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-primary" />
-              <span className="text-sm text-muted-foreground">{isRTL ? "المحادثات" : "Conversations"}</span>
+          {analyticsLoading ? (
+            <div className="h-64 flex items-center justify-center">
+              <Skeleton className="w-full h-full" />
             </div>
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-chart-2" />
-              <span className="text-sm text-muted-foreground">{isRTL ? "ردود AI" : "AI Replies"}</span>
-            </div>
-          </div>
+          ) : (
+            <>
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={dailyData}>
+                    <XAxis dataKey="name" axisLine={false} tickLine={false} />
+                    <YAxis axisLine={false} tickLine={false} />
+                    <Tooltip 
+                      contentStyle={{ 
+                        backgroundColor: "hsl(var(--card))", 
+                        border: "1px solid hsl(var(--border))",
+                        borderRadius: "8px"
+                      }} 
+                    />
+                    <Bar dataKey="conversations" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="aiReplies" fill="hsl(var(--chart-2))" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="flex items-center justify-center gap-6 mt-4">
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-3 rounded-full bg-primary" />
+                  <span className="text-sm text-muted-foreground">{isRTL ? "المحادثات" : "Conversations"}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-3 rounded-full bg-chart-2" />
+                  <span className="text-sm text-muted-foreground">{isRTL ? "ردود AI" : "AI Replies"}</span>
+                </div>
+              </div>
+            </>
+          )}
         </Card>
 
         {/* Sentiment Chart */}
@@ -174,40 +263,48 @@ export default function Dashboard() {
           <h3 className="text-lg font-semibold mb-4">
             {t("analytics.sentiment")}
           </h3>
-          <div className="h-64 flex items-center justify-center">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={sentimentData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={60}
-                  outerRadius={90}
-                  paddingAngle={5}
-                  dataKey="value"
-                >
-                  {sentimentData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip 
-                  contentStyle={{ 
-                    backgroundColor: "hsl(var(--card))", 
-                    border: "1px solid hsl(var(--border))",
-                    borderRadius: "8px"
-                  }} 
-                />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="flex items-center justify-center gap-6 mt-4">
-            {sentimentData.map((item) => (
-              <div key={item.name} className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }} />
-                <span className="text-sm text-muted-foreground">{item.value}% {item.name}</span>
+          {analyticsLoading ? (
+            <div className="h-64 flex items-center justify-center">
+              <Skeleton className="w-48 h-48 rounded-full" />
+            </div>
+          ) : (
+            <>
+              <div className="h-64 flex items-center justify-center">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={sentimentData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={60}
+                      outerRadius={90}
+                      paddingAngle={5}
+                      dataKey="value"
+                    >
+                      {sentimentData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip 
+                      contentStyle={{ 
+                        backgroundColor: "hsl(var(--card))", 
+                        border: "1px solid hsl(var(--border))",
+                        borderRadius: "8px"
+                      }} 
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
               </div>
-            ))}
-          </div>
+              <div className="flex items-center justify-center gap-6 mt-4">
+                {sentimentData.map((item) => (
+                  <div key={item.name} className="flex items-center gap-2">
+                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }} />
+                    <span className="text-sm text-muted-foreground">{item.value}% {item.name}</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </Card>
       </div>
 
@@ -218,25 +315,39 @@ export default function Dashboard() {
           <h3 className="text-lg font-semibold mb-4">
             {isRTL ? "المنصات" : "Platforms"}
           </h3>
-          <div className="space-y-4">
-            {platformData.map((platform) => (
-              <div key={platform.platform} className="flex items-center gap-3">
-                <platform.icon className="w-5 h-5" style={{ color: platform.color }} />
-                <div className="flex-1">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-medium">{platform.platform}</span>
-                    <span className="text-sm text-muted-foreground">{platform.conversations}</span>
-                  </div>
-                  <div className="h-2 bg-muted rounded-full overflow-hidden">
-                    <div 
-                      className="h-full rounded-full transition-all" 
-                      style={{ width: `${platform.percentage}%`, backgroundColor: platform.color }}
-                    />
+          {analyticsLoading ? (
+            <div className="space-y-4">
+              {Array.from({ length: 3 }).map((_, index) => (
+                <div key={index} className="flex items-center gap-3">
+                  <Skeleton className="w-5 h-5" />
+                  <div className="flex-1">
+                    <Skeleton className="h-4 w-full mb-2" />
+                    <Skeleton className="h-2 w-full" />
                   </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {platformData.map((platform) => (
+                <div key={platform.platform} className="flex items-center gap-3">
+                  <platform.icon className="w-5 h-5" style={{ color: platform.color }} />
+                  <div className="flex-1">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-sm font-medium">{platform.platform}</span>
+                      <span className="text-sm text-muted-foreground">{platform.conversations}</span>
+                    </div>
+                    <div className="h-2 bg-muted rounded-full overflow-hidden">
+                      <div 
+                        className="h-full rounded-full transition-all" 
+                        style={{ width: `${platform.percentage}%`, backgroundColor: platform.color }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </Card>
 
         {/* Recent Conversations */}
@@ -247,28 +358,49 @@ export default function Dashboard() {
             </h3>
             <Badge variant="outline" className="gap-1">
               <Users className="w-3 h-3" />
-              {isRTL ? "4 نشط" : "4 Active"}
+              {recentConversations.length} {isRTL ? "نشط" : "Active"}
             </Badge>
           </div>
-          <div className="space-y-3">
-            {recentConversations.map((conv, index) => (
-              <div 
-                key={index} 
-                className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 hover-elevate cursor-pointer"
-                data-testid={`conversation-${index}`}
-              >
-                {getPlatformIcon(conv.platform)}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium truncate">{conv.name}</span>
-                    <span className={`w-2 h-2 rounded-full ${getSentimentColor(conv.sentiment)} bg-current`} />
+          {conversationsLoading ? (
+            <div className="space-y-3">
+              {Array.from({ length: 4 }).map((_, index) => (
+                <div key={index} className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
+                  <Skeleton className="w-4 h-4" />
+                  <div className="flex-1">
+                    <Skeleton className="h-4 w-32 mb-1" />
+                    <Skeleton className="h-3 w-48" />
                   </div>
-                  <p className="text-sm text-muted-foreground truncate">{conv.message}</p>
+                  <Skeleton className="h-3 w-12" />
                 </div>
-                <span className="text-xs text-muted-foreground whitespace-nowrap">{conv.time}</span>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : recentConversations.length > 0 ? (
+            <div className="space-y-3">
+              {recentConversations.map((conv, index) => (
+                <div 
+                  key={conv.id || index} 
+                  className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 hover-elevate cursor-pointer"
+                  data-testid={`conversation-${index}`}
+                >
+                  {getPlatformIcon(conv.platform)}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium truncate">{conv.customerName}</span>
+                      <span className={`w-2 h-2 rounded-full ${getSentimentColor(conv.sentiment)} bg-current`} />
+                    </div>
+                    <p className="text-sm text-muted-foreground truncate">{conv.lastMessage}</p>
+                  </div>
+                  <span className="text-xs text-muted-foreground whitespace-nowrap">
+                    {getTimeAgo(conv.updatedAt)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-8 text-muted-foreground">
+              {isRTL ? "لا توجد محادثات حتى الآن" : "No conversations yet"}
+            </div>
+          )}
         </Card>
       </div>
     </div>
