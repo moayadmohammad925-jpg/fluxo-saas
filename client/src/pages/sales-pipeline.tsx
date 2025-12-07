@@ -47,13 +47,22 @@ import {
   Trash2,
   Edit,
   GripVertical,
+  Download,
+  FileSpreadsheet,
+  FileText,
 } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import {
+  exportOpportunitiesToCSV,
+  exportOpportunitiesToExcel,
+  generatePipelinePDF,
+} from "@/lib/export-utils";
 
 const PIPELINE_STAGES = [
   { id: "lead", name: "Lead", nameAr: "عميل محتمل", color: "bg-slate-500", probability: 10 },
@@ -497,10 +506,44 @@ export default function SalesPipeline() {
               : "Manage and track your sales deals"}
           </p>
         </div>
-        <Button onClick={handleAddNew} className="gap-2" data-testid="button-add-opportunity">
-          <Plus className="w-4 h-4" />
-          {isRTL ? "صفقة جديدة" : "New Deal"}
-        </Button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className="gap-2" data-testid="button-export-pipeline">
+                <Download className="w-4 h-4" />
+                {isRTL ? "تصدير" : "Export"}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align={isRTL ? "start" : "end"}>
+              <DropdownMenuItem
+                onClick={() => exportOpportunitiesToCSV(opportunities, isRTL)}
+                data-testid="button-export-csv"
+              >
+                <FileText className="w-4 h-4 mr-2" />
+                {isRTL ? "تصدير CSV" : "Export to CSV"}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => exportOpportunitiesToExcel(opportunities, isRTL)}
+                data-testid="button-export-excel"
+              >
+                <FileSpreadsheet className="w-4 h-4 mr-2" />
+                {isRTL ? "تصدير Excel" : "Export to Excel"}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => generatePipelinePDF(opportunities, isRTL)}
+                data-testid="button-export-pdf"
+              >
+                <FileText className="w-4 h-4 mr-2" />
+                {isRTL ? "تصدير PDF" : "Export to PDF"}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button onClick={handleAddNew} className="gap-2" data-testid="button-add-opportunity">
+            <Plus className="w-4 h-4" />
+            {isRTL ? "صفقة جديدة" : "New Deal"}
+          </Button>
+        </div>
       </div>
 
       {/* Pipeline Summary */}

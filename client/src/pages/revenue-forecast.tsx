@@ -16,7 +16,21 @@ import {
   ArrowDownRight,
   Download,
   Calendar,
+  FileSpreadsheet,
+  FileText,
 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import {
+  exportForecastToCSV,
+  exportForecastToExcel,
+  generateForecastPDF,
+} from "@/lib/export-utils";
 import {
   BarChart,
   Bar,
@@ -195,15 +209,41 @@ export default function RevenueForecast() {
             <Calendar className="w-4 h-4" />
             {isRTL ? "آخر 6 أشهر" : "Last 6 months"}
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-2"
-            data-testid="button-export"
-          >
-            <Download className="w-4 h-4" />
-            {isRTL ? "تصدير" : "Export"}
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className="gap-2" data-testid="button-export">
+                <Download className="w-4 h-4" />
+                {isRTL ? "تصدير" : "Export"}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align={isRTL ? "start" : "end"}>
+              <DropdownMenuItem
+                onClick={() => forecast && exportForecastToCSV(forecast, isRTL)}
+                disabled={!forecast}
+                data-testid="button-export-forecast-csv"
+              >
+                <FileText className="w-4 h-4 mr-2" />
+                {isRTL ? "تصدير CSV" : "Export to CSV"}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => forecast && exportForecastToExcel(forecast, isRTL)}
+                disabled={!forecast}
+                data-testid="button-export-forecast-excel"
+              >
+                <FileSpreadsheet className="w-4 h-4 mr-2" />
+                {isRTL ? "تصدير Excel" : "Export to Excel"}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => forecast && generateForecastPDF(forecast, isRTL)}
+                disabled={!forecast}
+                data-testid="button-export-forecast-pdf"
+              >
+                <FileText className="w-4 h-4 mr-2" />
+                {isRTL ? "تصدير PDF" : "Export to PDF"}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
