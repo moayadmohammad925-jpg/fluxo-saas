@@ -19,6 +19,7 @@ import Analytics from "@/pages/analytics";
 import Settings from "@/pages/settings";
 import SalesPipeline from "@/pages/sales-pipeline";
 import RevenueForecast from "@/pages/revenue-forecast";
+import ExecutiveDashboard from "@/pages/executive-dashboard";
 
 function DashboardLayout({ children }: { children: React.ReactNode }) {
   const style = {
@@ -91,6 +92,11 @@ function Router() {
       <Route path="/dashboard/revenue-forecast">
         <DashboardLayout>
           <RevenueForecast />
+        </DashboardLayout>
+      </Route>
+      <Route path="/dashboard/executive">
+        <DashboardLayout>
+          <ExecutiveDashboard />
         </DashboardLayout>
       </Route>
       <Route component={NotFound} />
