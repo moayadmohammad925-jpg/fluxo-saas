@@ -27,6 +27,12 @@ export default function InboxPage() {
 
   const { data: messages, isLoading: messagesLoading } = useQuery<Message[]>({
     queryKey: ['/api/conversations', selectedConversationId, 'messages'],
+    queryFn: async () => {
+      if (!selectedConversationId) return [];
+      const res = await fetch(`/api/conversations/${selectedConversationId}/messages`);
+      if (!res.ok) throw new Error('Failed to fetch messages');
+      return res.json();
+    },
     enabled: !!selectedConversationId
   });
 
