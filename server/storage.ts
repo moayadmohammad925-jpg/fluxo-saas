@@ -13,8 +13,25 @@ import {
   type InsertMessage,
   type Analytics,
   type Settings,
+  type SalesRep,
+  type InsertSalesRep,
+  type Opportunity,
+  type InsertOpportunity,
+  type PipelineStage,
+  type InsertPipelineStage,
+  type SalesForecast,
+  users,
+  posts,
+  replies,
+  keywords,
+  conversations,
+  messages,
+  salesReps,
+  opportunities,
+  pipelineStages,
 } from "@shared/schema";
-import { randomUUID } from "crypto";
+import { db } from "./db";
+import { eq, desc, asc } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -50,25 +67,36 @@ export interface IStorage {
   getAnalytics(): Promise<Analytics>;
   getSettings(): Promise<Settings>;
   updateSettings(settings: Partial<Settings>): Promise<Settings>;
+
+  // Sales Rep methods
+  getSalesReps(): Promise<SalesRep[]>;
+  getSalesRep(id: string): Promise<SalesRep | undefined>;
+  createSalesRep(salesRep: InsertSalesRep): Promise<SalesRep>;
+  updateSalesRep(id: string, salesRep: Partial<InsertSalesRep>): Promise<SalesRep | undefined>;
+  deleteSalesRep(id: string): Promise<boolean>;
+
+  // Opportunity methods
+  getOpportunities(): Promise<Opportunity[]>;
+  getOpportunity(id: string): Promise<Opportunity | undefined>;
+  createOpportunity(opportunity: InsertOpportunity): Promise<Opportunity>;
+  updateOpportunity(id: string, opportunity: Partial<InsertOpportunity>): Promise<Opportunity | undefined>;
+  deleteOpportunity(id: string): Promise<boolean>;
+
+  // Pipeline Stage methods
+  getPipelineStages(): Promise<PipelineStage[]>;
+  getPipelineStage(id: string): Promise<PipelineStage | undefined>;
+  createPipelineStage(stage: InsertPipelineStage): Promise<PipelineStage>;
+  updatePipelineStage(id: string, stage: Partial<InsertPipelineStage>): Promise<PipelineStage | undefined>;
+  deletePipelineStage(id: string): Promise<boolean>;
+
+  // Forecast methods
+  getSalesForecast(): Promise<SalesForecast>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-  private posts: Map<string, Post>;
-  private replies: Map<string, Reply>;
-  private keywords: Map<string, Keyword>;
-  private conversations: Map<string, Conversation>;
-  private messages: Map<string, Message>;
+export class DatabaseStorage implements IStorage {
   private settings: Settings;
 
   constructor() {
-    this.users = new Map();
-    this.posts = new Map();
-    this.replies = new Map();
-    this.keywords = new Map();
-    this.conversations = new Map();
-    this.messages = new Map();
-
     this.settings = {
       aiEnabled: true,
       autoReplyDelay: 2,
@@ -85,313 +113,139 @@ export class MemStorage implements IStorage {
         messenger: true,
       },
     };
-
-    this.seedData();
-  }
-
-  private seedData() {
-    const posts: InsertPost[] = [
-      {
-        platform: "facebook",
-        content: "Check out our new summer collection! Fresh styles at amazing prices.",
-        status: "active",
-        commentsCount: 45,
-        likesCount: 234,
-        reachCount: 1250,
-      },
-      {
-        platform: "instagram",
-        content: "Limited time offer: 20% off all items this weekend only!",
-        status: "active",
-        commentsCount: 89,
-        likesCount: 567,
-        reachCount: 3400,
-      },
-      {
-        platform: "facebook",
-        content: "New arrivals are here! Shop the latest trends today.",
-        status: "paused",
-        commentsCount: 23,
-        likesCount: 156,
-        reachCount: 890,
-      },
-    ];
-
-    posts.forEach((post) => {
-      const id = randomUUID();
-      this.posts.set(id, { ...post, id, createdAt: new Date() });
-    });
-
-    const replies: InsertReply[] = [
-      {
-        replyAr: "مرحباً! سعر المنتج 150 ريال مع التوصيل المجاني.",
-        replyEn: "Hi! The price is 150 SAR with free shipping.",
-        keywordsAr: ["سعر", "كم", "ثمن"],
-        keywordsEn: ["price", "cost", "how much"],
-        productTypeAr: "عام",
-        productTypeEn: "General",
-        sentiment: "inquiry",
-        isActive: true,
-      },
-      {
-        replyAr: "نعم، التوصيل متوفر لجميع مناطق المملكة خلال 3-5 أيام عمل.",
-        replyEn: "Yes, delivery is available to all regions within 3-5 business days.",
-        keywordsAr: ["توصيل", "شحن", "delivery"],
-        keywordsEn: ["delivery", "shipping", "ship"],
-        productTypeAr: "توصيل",
-        productTypeEn: "Shipping",
-        sentiment: "inquiry",
-        isActive: true,
-      },
-      {
-        replyAr: "نعم، جميع منتجاتنا تأتي مع ضمان لمدة سنة كاملة.",
-        replyEn: "Yes, all our products come with a full one-year warranty.",
-        keywordsAr: ["ضمان", "warranty"],
-        keywordsEn: ["warranty", "guarantee"],
-        productTypeAr: "ضمان",
-        productTypeEn: "Warranty",
-        sentiment: "inquiry",
-        isActive: true,
-      },
-      {
-        replyAr: "متوفر باللون الأسود والأبيض والأزرق. أي لون تفضل؟",
-        replyEn: "Available in Black, White, and Navy Blue. Which color interests you?",
-        keywordsAr: ["لون", "ألوان", "متوفر"],
-        keywordsEn: ["color", "colors", "available"],
-        productTypeAr: "منتج",
-        productTypeEn: "Product",
-        sentiment: "inquiry",
-        isActive: true,
-      },
-    ];
-
-    replies.forEach((reply) => {
-      const id = randomUUID();
-      this.replies.set(id, { ...reply, id, usageCount: Math.floor(Math.random() * 100), createdAt: new Date() });
-    });
-
-    const keywords: InsertKeyword[] = [
-      { keywordAr: "سعر", keywordEn: "price", category: "pricing", intent: "purchase", priority: 1, isActive: true },
-      { keywordAr: "كم", keywordEn: "how much", category: "pricing", intent: "purchase", priority: 1, isActive: true },
-      { keywordAr: "توصيل", keywordEn: "delivery", category: "shipping", intent: "inquiry", priority: 2, isActive: true },
-      { keywordAr: "شحن", keywordEn: "shipping", category: "shipping", intent: "inquiry", priority: 2, isActive: true },
-      { keywordAr: "ضمان", keywordEn: "warranty", category: "support", intent: "inquiry", priority: 2, isActive: true },
-      { keywordAr: "مشكلة", keywordEn: "problem", category: "support", intent: "complaint", priority: 3, isActive: true },
-      { keywordAr: "متوفر", keywordEn: "available", category: "product", intent: "inquiry", priority: 1, isActive: true },
-      { keywordAr: "خصم", keywordEn: "discount", category: "pricing", intent: "purchase", priority: 1, isActive: true },
-    ];
-
-    keywords.forEach((kw) => {
-      const id = randomUUID();
-      this.keywords.set(id, { ...kw, id, matchCount: Math.floor(Math.random() * 200) });
-    });
-
-    const conversations: InsertConversation[] = [
-      {
-        platform: "facebook",
-        customerName: "Ahmed Mohamed",
-        lastMessage: "كم سعر المنتج؟",
-        lastMessageTime: new Date(),
-        status: "open",
-        sentiment: "positive",
-        language: "ar",
-        unreadCount: 1,
-        isAiHandled: false,
-      },
-      {
-        platform: "instagram",
-        customerName: "Sarah Johnson",
-        lastMessage: "Do you ship internationally?",
-        lastMessageTime: new Date(Date.now() - 300000),
-        status: "open",
-        sentiment: "neutral",
-        language: "en",
-        unreadCount: 0,
-        isAiHandled: true,
-      },
-      {
-        platform: "messenger",
-        customerName: "محمد علي",
-        lastMessage: "هل يوجد ضمان؟",
-        lastMessageTime: new Date(Date.now() - 720000),
-        status: "resolved",
-        sentiment: "positive",
-        language: "ar",
-        unreadCount: 0,
-        isAiHandled: true,
-      },
-      {
-        platform: "facebook",
-        customerName: "John Smith",
-        lastMessage: "Product not as described",
-        lastMessageTime: new Date(Date.now() - 1500000),
-        status: "pending",
-        sentiment: "negative",
-        language: "en",
-        unreadCount: 2,
-        isAiHandled: false,
-      },
-    ];
-
-    conversations.forEach((conv) => {
-      const id = randomUUID();
-      this.conversations.set(id, { ...conv, id });
-    });
   }
 
   async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+    const result = await db.select().from(users).where(eq(users.id, id));
+    return result[0];
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find((user) => user.username === username);
+    const result = await db.select().from(users).where(eq(users.username, username));
+    return result[0];
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+    const result = await db.insert(users).values(insertUser).returning();
+    return result[0];
   }
 
   async getPosts(): Promise<Post[]> {
-    return Array.from(this.posts.values()).sort(
-      (a, b) => new Date(b.createdAt!).getTime() - new Date(a.createdAt!).getTime()
-    );
+    return db.select().from(posts).orderBy(desc(posts.createdAt));
   }
 
   async getPost(id: string): Promise<Post | undefined> {
-    return this.posts.get(id);
+    const result = await db.select().from(posts).where(eq(posts.id, id));
+    return result[0];
   }
 
   async createPost(post: InsertPost): Promise<Post> {
-    const id = randomUUID();
-    const newPost: Post = { ...post, id, createdAt: new Date() };
-    this.posts.set(id, newPost);
-    return newPost;
+    const result = await db.insert(posts).values(post).returning();
+    return result[0];
   }
 
   async updatePost(id: string, post: Partial<InsertPost>): Promise<Post | undefined> {
-    const existing = this.posts.get(id);
-    if (!existing) return undefined;
-    const updated = { ...existing, ...post };
-    this.posts.set(id, updated);
-    return updated;
+    const result = await db.update(posts).set(post).where(eq(posts.id, id)).returning();
+    return result[0];
   }
 
   async deletePost(id: string): Promise<boolean> {
-    return this.posts.delete(id);
+    const result = await db.delete(posts).where(eq(posts.id, id)).returning();
+    return result.length > 0;
   }
 
   async getReplies(): Promise<Reply[]> {
-    return Array.from(this.replies.values()).sort(
-      (a, b) => new Date(b.createdAt!).getTime() - new Date(a.createdAt!).getTime()
-    );
+    return db.select().from(replies).orderBy(desc(replies.createdAt));
   }
 
   async getReply(id: string): Promise<Reply | undefined> {
-    return this.replies.get(id);
+    const result = await db.select().from(replies).where(eq(replies.id, id));
+    return result[0];
   }
 
   async createReply(reply: InsertReply): Promise<Reply> {
-    const id = randomUUID();
-    const newReply: Reply = { ...reply, id, usageCount: 0, createdAt: new Date() };
-    this.replies.set(id, newReply);
-    return newReply;
+    const result = await db.insert(replies).values(reply).returning();
+    return result[0];
   }
 
   async updateReply(id: string, reply: Partial<InsertReply>): Promise<Reply | undefined> {
-    const existing = this.replies.get(id);
-    if (!existing) return undefined;
-    const updated = { ...existing, ...reply };
-    this.replies.set(id, updated);
-    return updated;
+    const result = await db.update(replies).set(reply).where(eq(replies.id, id)).returning();
+    return result[0];
   }
 
   async deleteReply(id: string): Promise<boolean> {
-    return this.replies.delete(id);
+    const result = await db.delete(replies).where(eq(replies.id, id)).returning();
+    return result.length > 0;
   }
 
   async getKeywords(): Promise<Keyword[]> {
-    return Array.from(this.keywords.values()).sort((a, b) => a.priority! - b.priority!);
+    return db.select().from(keywords).orderBy(asc(keywords.priority));
   }
 
   async getKeyword(id: string): Promise<Keyword | undefined> {
-    return this.keywords.get(id);
+    const result = await db.select().from(keywords).where(eq(keywords.id, id));
+    return result[0];
   }
 
   async createKeyword(keyword: InsertKeyword): Promise<Keyword> {
-    const id = randomUUID();
-    const newKeyword: Keyword = { ...keyword, id, matchCount: 0 };
-    this.keywords.set(id, newKeyword);
-    return newKeyword;
+    const result = await db.insert(keywords).values(keyword).returning();
+    return result[0];
   }
 
   async updateKeyword(id: string, keyword: Partial<InsertKeyword>): Promise<Keyword | undefined> {
-    const existing = this.keywords.get(id);
-    if (!existing) return undefined;
-    const updated = { ...existing, ...keyword };
-    this.keywords.set(id, updated);
-    return updated;
+    const result = await db.update(keywords).set(keyword).where(eq(keywords.id, id)).returning();
+    return result[0];
   }
 
   async deleteKeyword(id: string): Promise<boolean> {
-    return this.keywords.delete(id);
+    const result = await db.delete(keywords).where(eq(keywords.id, id)).returning();
+    return result.length > 0;
   }
 
   async getConversations(): Promise<Conversation[]> {
-    return Array.from(this.conversations.values()).sort(
-      (a, b) => new Date(b.lastMessageTime!).getTime() - new Date(a.lastMessageTime!).getTime()
-    );
+    return db.select().from(conversations).orderBy(desc(conversations.lastMessageTime));
   }
 
   async getConversation(id: string): Promise<Conversation | undefined> {
-    return this.conversations.get(id);
+    const result = await db.select().from(conversations).where(eq(conversations.id, id));
+    return result[0];
   }
 
   async createConversation(conversation: InsertConversation): Promise<Conversation> {
-    const id = randomUUID();
-    const newConversation: Conversation = { ...conversation, id };
-    this.conversations.set(id, newConversation);
-    return newConversation;
+    const result = await db.insert(conversations).values(conversation).returning();
+    return result[0];
   }
 
   async updateConversation(id: string, conversation: Partial<InsertConversation>): Promise<Conversation | undefined> {
-    const existing = this.conversations.get(id);
-    if (!existing) return undefined;
-    const updated = { ...existing, ...conversation };
-    this.conversations.set(id, updated);
-    return updated;
+    const result = await db.update(conversations).set(conversation).where(eq(conversations.id, id)).returning();
+    return result[0];
   }
 
   async getMessages(conversationId: string): Promise<Message[]> {
-    return Array.from(this.messages.values())
-      .filter((m) => m.conversationId === conversationId)
-      .sort((a, b) => new Date(a.createdAt!).getTime() - new Date(b.createdAt!).getTime());
+    return db.select().from(messages).where(eq(messages.conversationId, conversationId)).orderBy(asc(messages.createdAt));
   }
 
   async createMessage(message: InsertMessage): Promise<Message> {
-    const id = randomUUID();
-    const newMessage: Message = { ...message, id, createdAt: new Date() };
-    this.messages.set(id, newMessage);
-
-    const conversation = this.conversations.get(message.conversationId);
-    if (conversation) {
-      conversation.lastMessage = message.content;
-      conversation.lastMessageTime = new Date();
-      this.conversations.set(message.conversationId, conversation);
-    }
-
-    return newMessage;
+    const result = await db.insert(messages).values(message).returning();
+    
+    // Update conversation last message
+    await db.update(conversations)
+      .set({ 
+        lastMessage: message.content, 
+        lastMessageTime: new Date() 
+      })
+      .where(eq(conversations.id, message.conversationId));
+    
+    return result[0];
   }
 
   async getAnalytics(): Promise<Analytics> {
-    const conversations = await this.getConversations();
-    const aiHandled = conversations.filter((c) => c.isAiHandled).length;
+    const allConversations = await this.getConversations();
+    const aiHandled = allConversations.filter((c) => c.isAiHandled).length;
 
     return {
-      totalConversations: conversations.length,
-      aiHandledPercentage: conversations.length > 0 ? Math.round((aiHandled / conversations.length) * 100) : 0,
+      totalConversations: allConversations.length,
+      aiHandledPercentage: allConversations.length > 0 ? Math.round((aiHandled / allConversations.length) * 100) : 0,
       averageResponseTime: 2.3,
       sentimentBreakdown: {
         positive: 65,
@@ -430,6 +284,158 @@ export class MemStorage implements IStorage {
     this.settings = { ...this.settings, ...settings };
     return this.settings;
   }
+
+  // Sales Rep methods
+  async getSalesReps(): Promise<SalesRep[]> {
+    return db.select().from(salesReps).orderBy(asc(salesReps.name));
+  }
+
+  async getSalesRep(id: string): Promise<SalesRep | undefined> {
+    const result = await db.select().from(salesReps).where(eq(salesReps.id, id));
+    return result[0];
+  }
+
+  async createSalesRep(salesRep: InsertSalesRep): Promise<SalesRep> {
+    const result = await db.insert(salesReps).values(salesRep).returning();
+    return result[0];
+  }
+
+  async updateSalesRep(id: string, salesRep: Partial<InsertSalesRep>): Promise<SalesRep | undefined> {
+    const result = await db.update(salesReps).set(salesRep).where(eq(salesReps.id, id)).returning();
+    return result[0];
+  }
+
+  async deleteSalesRep(id: string): Promise<boolean> {
+    const result = await db.delete(salesReps).where(eq(salesReps.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Opportunity methods
+  async getOpportunities(): Promise<Opportunity[]> {
+    return db.select().from(opportunities).orderBy(desc(opportunities.createdAt));
+  }
+
+  async getOpportunity(id: string): Promise<Opportunity | undefined> {
+    const result = await db.select().from(opportunities).where(eq(opportunities.id, id));
+    return result[0];
+  }
+
+  async createOpportunity(opportunity: InsertOpportunity): Promise<Opportunity> {
+    const result = await db.insert(opportunities).values(opportunity).returning();
+    return result[0];
+  }
+
+  async updateOpportunity(id: string, opportunity: Partial<InsertOpportunity>): Promise<Opportunity | undefined> {
+    const updateData: Record<string, unknown> = { ...opportunity, updatedAt: new Date() };
+    
+    // If stage is being changed to closed_won or closed_lost, set closedAt
+    if (opportunity.stage === 'closed_won' || opportunity.stage === 'closed_lost') {
+      updateData.closedAt = new Date();
+    }
+    
+    const result = await db.update(opportunities).set(updateData).where(eq(opportunities.id, id)).returning();
+    return result[0];
+  }
+
+  async deleteOpportunity(id: string): Promise<boolean> {
+    const result = await db.delete(opportunities).where(eq(opportunities.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Pipeline Stage methods
+  async getPipelineStages(): Promise<PipelineStage[]> {
+    return db.select().from(pipelineStages).orderBy(asc(pipelineStages.order));
+  }
+
+  async getPipelineStage(id: string): Promise<PipelineStage | undefined> {
+    const result = await db.select().from(pipelineStages).where(eq(pipelineStages.id, id));
+    return result[0];
+  }
+
+  async createPipelineStage(stage: InsertPipelineStage): Promise<PipelineStage> {
+    const result = await db.insert(pipelineStages).values(stage).returning();
+    return result[0];
+  }
+
+  async updatePipelineStage(id: string, stage: Partial<InsertPipelineStage>): Promise<PipelineStage | undefined> {
+    const result = await db.update(pipelineStages).set(stage).where(eq(pipelineStages.id, id)).returning();
+    return result[0];
+  }
+
+  async deletePipelineStage(id: string): Promise<boolean> {
+    const result = await db.delete(pipelineStages).where(eq(pipelineStages.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Sales Forecast
+  async getSalesForecast(): Promise<SalesForecast> {
+    const allOpportunities = await this.getOpportunities();
+    
+    // Calculate totals
+    const totalPipelineValue = allOpportunities
+      .filter(o => o.stage !== 'closed_lost')
+      .reduce((sum, o) => sum + o.dealValue, 0);
+    
+    const weightedPipelineValue = allOpportunities
+      .filter(o => o.stage !== 'closed_lost' && o.stage !== 'closed_won')
+      .reduce((sum, o) => sum + (o.dealValue * (o.probability || 0) / 100), 0);
+    
+    const closedWonOpps = allOpportunities.filter(o => o.stage === 'closed_won');
+    const closedLostOpps = allOpportunities.filter(o => o.stage === 'closed_lost');
+    const totalClosed = closedWonOpps.length + closedLostOpps.length;
+    
+    const winRate = totalClosed > 0 ? Math.round((closedWonOpps.length / totalClosed) * 100) : 0;
+    const averageDealSize = closedWonOpps.length > 0 
+      ? Math.round(closedWonOpps.reduce((sum, o) => sum + o.dealValue, 0) / closedWonOpps.length) 
+      : 0;
+    
+    // Sales velocity (simplified: deals closed per month * avg deal size * win rate)
+    const salesVelocity = Math.round((closedWonOpps.length * averageDealSize * winRate) / 100);
+    
+    // Stage-based metrics
+    const stageValues: Record<string, { value: number; count: number }> = {};
+    const stages = ['lead', 'qualified', 'proposal', 'negotiation', 'closed_won', 'closed_lost'];
+    stages.forEach(stage => {
+      const stageOpps = allOpportunities.filter(o => o.stage === stage);
+      stageValues[stage] = {
+        value: stageOpps.reduce((sum, o) => sum + o.dealValue, 0),
+        count: stageOpps.length,
+      };
+    });
+    
+    // Conversion rates (simplified estimates)
+    const leadCount = stageValues['lead']?.count || 0;
+    const qualifiedCount = stageValues['qualified']?.count || 0;
+    const proposalCount = stageValues['proposal']?.count || 0;
+    const negotiationCount = stageValues['negotiation']?.count || 0;
+    
+    return {
+      totalPipelineValue,
+      weightedPipelineValue: Math.round(weightedPipelineValue),
+      averageDealSize,
+      winRate,
+      salesVelocity,
+      conversionRates: {
+        leadToQualified: leadCount > 0 ? Math.round((qualifiedCount / leadCount) * 100) : 0,
+        qualifiedToProposal: qualifiedCount > 0 ? Math.round((proposalCount / qualifiedCount) * 100) : 0,
+        proposalToNegotiation: proposalCount > 0 ? Math.round((negotiationCount / proposalCount) * 100) : 0,
+        negotiationToWon: negotiationCount > 0 ? Math.round((closedWonOpps.length / negotiationCount) * 100) : 0,
+      },
+      monthlyForecast: [
+        { month: "Jan", projected: Math.round(weightedPipelineValue * 0.15), actual: 0 },
+        { month: "Feb", projected: Math.round(weightedPipelineValue * 0.12), actual: 0 },
+        { month: "Mar", projected: Math.round(weightedPipelineValue * 0.18), actual: 0 },
+        { month: "Apr", projected: Math.round(weightedPipelineValue * 0.14), actual: 0 },
+        { month: "May", projected: Math.round(weightedPipelineValue * 0.16), actual: 0 },
+        { month: "Jun", projected: Math.round(weightedPipelineValue * 0.25), actual: 0 },
+      ],
+      pipelineByStage: stages.map(stage => ({
+        stage,
+        value: stageValues[stage]?.value || 0,
+        count: stageValues[stage]?.count || 0,
+      })),
+    };
+  }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();

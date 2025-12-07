@@ -8,6 +8,9 @@ import {
   insertConversationSchema,
   insertMessageSchema,
   settingsSchema,
+  insertSalesRepSchema,
+  insertOpportunitySchema,
+  insertPipelineStageSchema,
 } from "@shared/schema";
 
 export async function registerRoutes(
@@ -191,6 +194,129 @@ export async function registerRoutes(
     }
     const settings = await storage.updateSettings(result.data);
     res.json(settings);
+  });
+
+  // Sales Reps API
+  app.get("/api/sales-reps", async (_req, res) => {
+    const salesReps = await storage.getSalesReps();
+    res.json(salesReps);
+  });
+
+  app.get("/api/sales-reps/:id", async (req, res) => {
+    const salesRep = await storage.getSalesRep(req.params.id);
+    if (!salesRep) {
+      return res.status(404).json({ message: "Sales rep not found" });
+    }
+    res.json(salesRep);
+  });
+
+  app.post("/api/sales-reps", async (req, res) => {
+    const result = insertSalesRepSchema.safeParse(req.body);
+    if (!result.success) {
+      return res.status(400).json({ message: "Invalid sales rep data", errors: result.error.errors });
+    }
+    const salesRep = await storage.createSalesRep(result.data);
+    res.status(201).json(salesRep);
+  });
+
+  app.patch("/api/sales-reps/:id", async (req, res) => {
+    const salesRep = await storage.updateSalesRep(req.params.id, req.body);
+    if (!salesRep) {
+      return res.status(404).json({ message: "Sales rep not found" });
+    }
+    res.json(salesRep);
+  });
+
+  app.delete("/api/sales-reps/:id", async (req, res) => {
+    const deleted = await storage.deleteSalesRep(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ message: "Sales rep not found" });
+    }
+    res.status(204).send();
+  });
+
+  // Opportunities API
+  app.get("/api/opportunities", async (_req, res) => {
+    const opportunities = await storage.getOpportunities();
+    res.json(opportunities);
+  });
+
+  app.get("/api/opportunities/:id", async (req, res) => {
+    const opportunity = await storage.getOpportunity(req.params.id);
+    if (!opportunity) {
+      return res.status(404).json({ message: "Opportunity not found" });
+    }
+    res.json(opportunity);
+  });
+
+  app.post("/api/opportunities", async (req, res) => {
+    const result = insertOpportunitySchema.safeParse(req.body);
+    if (!result.success) {
+      return res.status(400).json({ message: "Invalid opportunity data", errors: result.error.errors });
+    }
+    const opportunity = await storage.createOpportunity(result.data);
+    res.status(201).json(opportunity);
+  });
+
+  app.patch("/api/opportunities/:id", async (req, res) => {
+    const opportunity = await storage.updateOpportunity(req.params.id, req.body);
+    if (!opportunity) {
+      return res.status(404).json({ message: "Opportunity not found" });
+    }
+    res.json(opportunity);
+  });
+
+  app.delete("/api/opportunities/:id", async (req, res) => {
+    const deleted = await storage.deleteOpportunity(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ message: "Opportunity not found" });
+    }
+    res.status(204).send();
+  });
+
+  // Pipeline Stages API
+  app.get("/api/pipeline-stages", async (_req, res) => {
+    const stages = await storage.getPipelineStages();
+    res.json(stages);
+  });
+
+  app.get("/api/pipeline-stages/:id", async (req, res) => {
+    const stage = await storage.getPipelineStage(req.params.id);
+    if (!stage) {
+      return res.status(404).json({ message: "Pipeline stage not found" });
+    }
+    res.json(stage);
+  });
+
+  app.post("/api/pipeline-stages", async (req, res) => {
+    const result = insertPipelineStageSchema.safeParse(req.body);
+    if (!result.success) {
+      return res.status(400).json({ message: "Invalid pipeline stage data", errors: result.error.errors });
+    }
+    const stage = await storage.createPipelineStage(result.data);
+    res.status(201).json(stage);
+  });
+
+  app.patch("/api/pipeline-stages/:id", async (req, res) => {
+    const stage = await storage.updatePipelineStage(req.params.id, req.body);
+    if (!stage) {
+      return res.status(404).json({ message: "Pipeline stage not found" });
+    }
+    res.json(stage);
+  });
+
+  app.delete("/api/pipeline-stages/:id", async (req, res) => {
+    const deleted = await storage.deletePipelineStage(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ message: "Pipeline stage not found" });
+    }
+    res.status(204).send();
+  });
+
+  // Sales Forecast API
+  app.get("/api/sales-forecast", async (_req, res) => {
+    const forecast = await storage.getSalesForecast();
+    res.json(forecast);
   });
 
   return httpServer;
