@@ -3,6 +3,32 @@ import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
 
+function validateEnvironment(): void {
+  const requiredEnvVars = [
+    { name: 'DATABASE_URL', description: 'PostgreSQL database connection string' },
+    { name: 'SESSION_SECRET', description: 'Secret key for session encryption' },
+  ];
+
+  const missing: string[] = [];
+  
+  for (const envVar of requiredEnvVars) {
+    if (!process.env[envVar.name]) {
+      missing.push(`  - ${envVar.name}: ${envVar.description}`);
+    }
+  }
+
+  if (missing.length > 0) {
+    console.error('\n[startup] Missing required environment variables:');
+    console.error(missing.join('\n'));
+    console.error('\nPlease set these environment variables before starting the server.\n');
+    process.exit(1);
+  }
+
+  console.log('[startup] Environment validation passed');
+}
+
+validateEnvironment();
+
 const app = express();
 const httpServer = createServer(app);
 
