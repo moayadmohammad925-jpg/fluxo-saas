@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search, Send, Bot, Globe, Filter, Loader2 } from "lucide-react";
+import { Search, Send, Bot, Globe, Filter, Loader2, MessageSquare } from "lucide-react";
 import { SiFacebook, SiInstagram, SiMessenger } from "react-icons/si";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -153,8 +153,18 @@ export default function InboxPage() {
               </div>
             ))
           ) : filteredConversations.length === 0 ? (
-            <div className="p-4 text-center text-muted-foreground">
-              {isRTL ? "لا توجد محادثات" : "No conversations"}
+            <div className="flex flex-col items-center justify-center py-16 px-4">
+              <MessageSquare className="w-12 h-12 text-muted-foreground/50 mb-3" />
+              <div className="space-y-1 text-center">
+                <p className="font-medium">
+                  {isRTL ? "لا توجد محادثات" : "No conversations yet"}
+                </p>
+                <p className="text-sm text-muted-foreground max-w-xs">
+                  {isRTL 
+                    ? "قم بربط منصات التواصل الاجتماعي لبدء استقبال المحادثات"
+                    : "Connect your social media platforms to start receiving conversations"}
+                </p>
+              </div>
             </div>
           ) : (
             filteredConversations.map((conv) => (

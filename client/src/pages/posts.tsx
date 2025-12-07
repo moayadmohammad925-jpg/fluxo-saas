@@ -244,8 +244,24 @@ export default function PostsPage() {
               ))
             ) : filteredPosts.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
-                  {isRTL ? "لا توجد منشورات" : "No posts found"}
+                <TableCell colSpan={5} className="text-center py-16">
+                  <div className="flex flex-col items-center gap-3">
+                    <MessageSquare className="w-12 h-12 text-muted-foreground/50" />
+                    <div className="space-y-1">
+                      <p className="font-medium">
+                        {isRTL ? "لا توجد منشورات" : "No posts yet"}
+                      </p>
+                      <p className="text-sm text-muted-foreground max-w-sm">
+                        {isRTL 
+                          ? "أضف منشورك الأول لبدء تتبع التفاعل والردود الآلية"
+                          : "Add your first post to start tracking engagement and automated replies"}
+                      </p>
+                    </div>
+                    <Button onClick={() => setIsDialogOpen(true)} className="gap-2" data-testid="button-add-first-post">
+                      <Plus className="w-4 h-4" />
+                      {t("posts.addNew")}
+                    </Button>
+                  </div>
                 </TableCell>
               </TableRow>
             ) : (

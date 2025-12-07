@@ -27,7 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Plus, Search, Edit, Trash2, BarChart, Loader2 } from "lucide-react";
+import { Plus, Search, Edit, Trash2, BarChart, Loader2, MessageSquare } from "lucide-react";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -282,8 +282,24 @@ export default function RepliesPage() {
               ))
             ) : filteredReplies.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                  {isRTL ? "لا توجد ردود" : "No replies found"}
+                <TableCell colSpan={6} className="text-center py-16">
+                  <div className="flex flex-col items-center gap-3">
+                    <MessageSquare className="w-12 h-12 text-muted-foreground/50" />
+                    <div className="space-y-1">
+                      <p className="font-medium">
+                        {isRTL ? "لا توجد ردود" : "No replies yet"}
+                      </p>
+                      <p className="text-sm text-muted-foreground max-w-sm">
+                        {isRTL 
+                          ? "أنشئ قوالب ردود آلية بالعربية والإنجليزية لتسريع التواصل مع العملاء"
+                          : "Create automated reply templates in Arabic and English to speed up customer communication"}
+                      </p>
+                    </div>
+                    <Button onClick={() => setIsDialogOpen(true)} className="gap-2" data-testid="button-add-first-reply">
+                      <Plus className="w-4 h-4" />
+                      {t("replies.addNew")}
+                    </Button>
+                  </div>
                 </TableCell>
               </TableRow>
             ) : (

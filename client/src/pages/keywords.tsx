@@ -347,8 +347,24 @@ export default function KeywordsPage() {
               ))
             ) : filteredKeywords.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
-                  {isRTL ? "لا توجد كلمات مفتاحية" : "No keywords found"}
+                <TableCell colSpan={8} className="text-center py-16">
+                  <div className="flex flex-col items-center gap-3">
+                    <Search className="w-12 h-12 text-muted-foreground/50" />
+                    <div className="space-y-1">
+                      <p className="font-medium">
+                        {isRTL ? "لا توجد كلمات مفتاحية" : "No keywords yet"}
+                      </p>
+                      <p className="text-sm text-muted-foreground max-w-sm">
+                        {isRTL 
+                          ? "أضف كلمات مفتاحية للكشف التلقائي عن نية العميل وتوجيه الردود المناسبة"
+                          : "Add keywords to automatically detect customer intent and route appropriate responses"}
+                      </p>
+                    </div>
+                    <Button onClick={() => setIsDialogOpen(true)} className="gap-2" data-testid="button-add-first-keyword">
+                      <Plus className="w-4 h-4" />
+                      {t("keywords.addNew")}
+                    </Button>
+                  </div>
                 </TableCell>
               </TableRow>
             ) : (
