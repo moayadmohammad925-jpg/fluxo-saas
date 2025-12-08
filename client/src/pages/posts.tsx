@@ -25,7 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Plus, Search, MessageSquare, Heart, Eye, Pause, Play, Loader2, FileText, Sparkles, MoreHorizontal, Trash2, Edit } from "lucide-react";
+import { Plus, Search, MessageSquare, Heart, Eye, Pause, Play, Loader2, FileText, Sparkles, MoreHorizontal, Trash2, Edit, Link2, X, Check } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -36,7 +36,7 @@ import { SiFacebook, SiInstagram, SiMessenger } from "react-icons/si";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import type { Post, InsertPost, Reply } from "@shared/schema";
+import type { Post, InsertPost, Reply, PostReplyMapping } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 
 export default function PostsPage() {
@@ -48,6 +48,7 @@ export default function PostsPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [newPostPlatform, setNewPostPlatform] = useState("");
   const [newPostContent, setNewPostContent] = useState("");
+  const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
 
   const { data: posts, isLoading: postsLoading, error: postsError } = useQuery<Post[]>({
     queryKey: ['/api/posts']
@@ -55,6 +56,10 @@ export default function PostsPage() {
 
   const { data: replies, isLoading: repliesLoading } = useQuery<Reply[]>({
     queryKey: ['/api/replies']
+  });
+
+  const { data: mappings } = useQuery<PostReplyMapping[]>({
+    queryKey: ['/api/post-reply-mappings']
   });
 
   const createPost = useMutation({
@@ -92,6 +97,48 @@ export default function PostsPage() {
     }
   });
 
+  const createMapping = useMutation({
+    mutationFn: async ({ postId, replyId }: { postId: string; replyId: string }) => {
+      const res = await apiRequest('POST', '/api/post-reply-mappings', { postId, replyId, isActive: true });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/post-reply-mappings'] });
+      toast({
+        title: isRTL ? "تم بنجاح" : "Success",
+        description: isRTL ? "تم ربط الرد بالمنشور" : "Reply assigned to post",
+      });
+    },
+    onError: () => {
+      toast({
+        title: isRTL ? "خطأ" : "Error",
+        description: isRTL ? "فشل في ربط الرد" : "Failed to assign reply",
+        variant: "destructive",
+      });
+    }
+  });
+
+  const deleteMapping = useMutation({
+    mutationFn: async ({ postId, replyId }: { postId: string; replyId: string }) => {
+      const res = await apiRequest('DELETE', `/api/post-reply-mappings/by-post-reply/${postId}/${replyId}`);
+      return res;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/post-reply-mappings'] });
+      toast({
+        title: isRTL ? "تم بنجاح" : "Success",
+        description: isRTL ? "تم إزالة الربط" : "Reply unassigned",
+      });
+    },
+    onError: () => {
+      toast({
+        title: isRTL ? "خطأ" : "Error",
+        description: isRTL ? "فشل في إزالة الربط" : "Failed to unassign reply",
+        variant: "destructive",
+      });
+    }
+  });
+
   const getPlatformIcon = (platform: string) => {
     switch (platform) {
       case "facebook": return <SiFacebook className="w-4 h-4 text-[#1877F2]" />;
@@ -109,6 +156,39 @@ export default function PostsPage() {
   }) || [];
 
   const activeReplies = replies?.filter(reply => reply.isActive) || [];
+
+  const getPostMappings = (postId: string) => {
+    return mappings?.filter(m => m.postId === postId) || [];
+  };
+
+  const getReplyMappings = (replyId: string) => {
+    return mappings?.filter(m => m.replyId === replyId) || [];
+  };
+
+  const isReplyMappedToPost = (postId: string, replyId: string) => {
+    return mappings?.some(m => m.postId === postId && m.replyId === replyId) || false;
+  };
+
+  const handleReplyClick = (replyId: string) => {
+    if (!selectedPostId) {
+      toast({
+        title: isRTL ? "اختر منشور أولاً" : "Select a post first",
+        description: isRTL ? "انقر على منشور لتحديده ثم اختر قالب الرد" : "Click on a post to select it, then choose a reply template",
+      });
+      return;
+    }
+
+    const isMapped = isReplyMappedToPost(selectedPostId, replyId);
+    if (isMapped) {
+      deleteMapping.mutate({ postId: selectedPostId, replyId });
+    } else {
+      createMapping.mutate({ postId: selectedPostId, replyId });
+    }
+  };
+
+  const handlePostClick = (postId: string) => {
+    setSelectedPostId(selectedPostId === postId ? null : postId);
+  };
 
   const handleSavePost = () => {
     if (!newPostPlatform || !newPostContent) {
@@ -202,6 +282,25 @@ export default function PostsPage() {
               </Dialog>
             </div>
 
+            {selectedPostId && (
+              <div className="flex items-center gap-2 p-3 bg-primary/10 rounded-md border border-primary/20">
+                <Link2 className="w-4 h-4 text-primary" />
+                <span className="text-sm">
+                  {isRTL ? "تم تحديد منشور - انقر على قالب رد لربطه" : "Post selected - Click a reply template to assign it"}
+                </span>
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  className="ml-auto"
+                  onClick={() => setSelectedPostId(null)}
+                  data-testid="button-clear-selection"
+                >
+                  <X className="w-4 h-4 mr-1" />
+                  {isRTL ? "إلغاء" : "Clear"}
+                </Button>
+              </div>
+            )}
+
             <Card className="p-4">
               <div className="flex items-center gap-4 flex-wrap">
                 <div className="relative flex-1 min-w-[200px]">
@@ -267,89 +366,131 @@ export default function PostsPage() {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 pb-4">
-                  {filteredPosts.map((post) => (
-                    <Card 
-                      key={post.id} 
-                      className="overflow-visible hover-elevate"
-                      data-testid={`card-post-${post.id}`}
-                    >
-                      <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
-                        <div className="flex items-center gap-2">
-                          {getPlatformIcon(post.platform)}
-                          <span className="capitalize text-sm font-medium">{post.platform}</span>
-                        </div>
-                        <Badge variant={post.status === "active" ? "default" : "secondary"}>
-                          {post.status === "active" ? t("common.active") : (isRTL ? "متوقف" : "Paused")}
-                        </Badge>
-                      </CardHeader>
-                      <CardContent className="space-y-3">
-                        <p className="text-sm line-clamp-3 min-h-[3.75rem]">
-                          {post.content}
-                        </p>
-                        
-                        <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                          <span className="flex items-center gap-1">
-                            <MessageSquare className="w-3.5 h-3.5" />
-                            {post.commentsCount || 0}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <Heart className="w-3.5 h-3.5" />
-                            {post.likesCount || 0}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <Eye className="w-3.5 h-3.5" />
-                            {post.reachCount || 0}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center justify-end gap-1 pt-2 border-t">
-                          <Button 
-                            variant="ghost" 
-                            size="sm"
-                            onClick={() => togglePostStatus.mutate({ id: post.id, status: post.status })}
-                            disabled={togglePostStatus.isPending}
-                            data-testid={`button-toggle-post-${post.id}`}
-                          >
-                            {post.status === "active" ? (
-                              <>
-                                <Pause className="w-4 h-4 mr-1" />
-                                {isRTL ? "إيقاف" : "Pause"}
-                              </>
-                            ) : (
-                              <>
-                                <Play className="w-4 h-4 mr-1" />
-                                {isRTL ? "تفعيل" : "Activate"}
-                              </>
+                  {filteredPosts.map((post) => {
+                    const postMappings = getPostMappings(post.id);
+                    const isSelected = selectedPostId === post.id;
+                    
+                    return (
+                      <Card 
+                        key={post.id} 
+                        className={`overflow-visible cursor-pointer transition-all ${
+                          isSelected 
+                            ? "ring-2 ring-primary ring-offset-2 ring-offset-background" 
+                            : "hover-elevate"
+                        }`}
+                        onClick={() => handlePostClick(post.id)}
+                        data-testid={`card-post-${post.id}`}
+                      >
+                        <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+                          <div className="flex items-center gap-2">
+                            {getPlatformIcon(post.platform)}
+                            <span className="capitalize text-sm font-medium">{post.platform}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {postMappings.length > 0 && (
+                              <Badge variant="outline" className="gap-1" data-testid={`badge-mappings-${post.id}`}>
+                                <Link2 className="w-3 h-3" />
+                                {postMappings.length}
+                              </Badge>
                             )}
-                          </Button>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button 
-                                variant="ghost" 
-                                size="icon"
-                                data-testid={`button-more-post-${post.id}`}
-                              >
-                                <MoreHorizontal className="w-4 h-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem data-testid={`menu-edit-post-${post.id}`}>
-                                <Edit className="w-4 h-4 mr-2" />
-                                {isRTL ? "تعديل" : "Edit"}
-                              </DropdownMenuItem>
-                              <DropdownMenuItem 
-                                className="text-destructive"
-                                data-testid={`menu-delete-post-${post.id}`}
-                              >
-                                <Trash2 className="w-4 h-4 mr-2" />
-                                {isRTL ? "حذف" : "Delete"}
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
+                            <Badge variant={post.status === "active" ? "default" : "secondary"}>
+                              {post.status === "active" ? t("common.active") : (isRTL ? "متوقف" : "Paused")}
+                            </Badge>
+                          </div>
+                        </CardHeader>
+                        <CardContent className="space-y-3">
+                          <p className="text-sm line-clamp-3 min-h-[3.75rem]">
+                            {post.content}
+                          </p>
+                          
+                          <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                            <span className="flex items-center gap-1">
+                              <MessageSquare className="w-3.5 h-3.5" />
+                              {post.commentsCount || 0}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <Heart className="w-3.5 h-3.5" />
+                              {post.likesCount || 0}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <Eye className="w-3.5 h-3.5" />
+                              {post.reachCount || 0}
+                            </span>
+                          </div>
+
+                          {postMappings.length > 0 && (
+                            <div className="flex flex-wrap gap-1 pt-1">
+                              {postMappings.slice(0, 3).map((mapping) => {
+                                const reply = replies?.find(r => r.id === mapping.replyId);
+                                if (!reply) return null;
+                                return (
+                                  <Badge 
+                                    key={mapping.id} 
+                                    variant="secondary" 
+                                    className="text-xs max-w-[120px] truncate"
+                                    data-testid={`badge-reply-${mapping.id}`}
+                                  >
+                                    {(isRTL ? reply.replyAr : reply.replyEn)?.slice(0, 20)}...
+                                  </Badge>
+                                );
+                              })}
+                              {postMappings.length > 3 && (
+                                <Badge variant="outline" className="text-xs">
+                                  +{postMappings.length - 3}
+                                </Badge>
+                              )}
+                            </div>
+                          )}
+
+                          <div className="flex items-center justify-end gap-1 pt-2 border-t" onClick={(e) => e.stopPropagation()}>
+                            <Button 
+                              variant="ghost" 
+                              size="sm"
+                              onClick={() => togglePostStatus.mutate({ id: post.id, status: post.status })}
+                              disabled={togglePostStatus.isPending}
+                              data-testid={`button-toggle-post-${post.id}`}
+                            >
+                              {post.status === "active" ? (
+                                <>
+                                  <Pause className="w-4 h-4 mr-1" />
+                                  {isRTL ? "إيقاف" : "Pause"}
+                                </>
+                              ) : (
+                                <>
+                                  <Play className="w-4 h-4 mr-1" />
+                                  {isRTL ? "تفعيل" : "Activate"}
+                                </>
+                              )}
+                            </Button>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button 
+                                  variant="ghost" 
+                                  size="icon"
+                                  data-testid={`button-more-post-${post.id}`}
+                                >
+                                  <MoreHorizontal className="w-4 h-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem data-testid={`menu-edit-post-${post.id}`}>
+                                  <Edit className="w-4 h-4 mr-2" />
+                                  {isRTL ? "تعديل" : "Edit"}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem 
+                                  className="text-destructive"
+                                  data-testid={`menu-delete-post-${post.id}`}
+                                >
+                                  <Trash2 className="w-4 h-4 mr-2" />
+                                  {isRTL ? "حذف" : "Delete"}
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
                 </div>
               )}
             </ScrollArea>
@@ -368,7 +509,7 @@ export default function PostsPage() {
                 </h2>
               </div>
               <p className="text-xs text-muted-foreground">
-                {isRTL ? "اسحب القالب إلى المنشور لتعيينه" : "Drag template to post to assign"}
+                {isRTL ? "حدد منشور ثم انقر على قالب لربطه" : "Select a post then click a template to assign"}
               </p>
             </div>
 
@@ -394,29 +535,52 @@ export default function PostsPage() {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {activeReplies.map((reply) => (
-                    <Card 
-                      key={reply.id} 
-                      className="p-3 cursor-pointer overflow-visible hover-elevate"
-                      data-testid={`card-reply-${reply.id}`}
-                    >
-                      <p className="text-sm line-clamp-2 mb-2">
-                        {isRTL ? reply.replyAr : reply.replyEn}
-                      </p>
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex flex-wrap gap-1">
-                          {(isRTL ? reply.keywordsAr : reply.keywordsEn)?.slice(0, 2).map((keyword, idx) => (
-                            <Badge key={idx} variant="outline" className="text-xs">
-                              {keyword}
-                            </Badge>
-                          ))}
+                  {activeReplies.map((reply) => {
+                    const replyMappings = getReplyMappings(reply.id);
+                    const isMappedToSelected = selectedPostId ? isReplyMappedToPost(selectedPostId, reply.id) : false;
+                    
+                    return (
+                      <Card 
+                        key={reply.id} 
+                        className={`p-3 cursor-pointer overflow-visible transition-all ${
+                          isMappedToSelected 
+                            ? "ring-2 ring-primary bg-primary/5" 
+                            : "hover-elevate"
+                        }`}
+                        onClick={() => handleReplyClick(reply.id)}
+                        data-testid={`card-reply-${reply.id}`}
+                      >
+                        <div className="flex items-start justify-between gap-2 mb-2">
+                          <p className="text-sm line-clamp-2 flex-1">
+                            {isRTL ? reply.replyAr : reply.replyEn}
+                          </p>
+                          {isMappedToSelected && (
+                            <Check className="w-4 h-4 text-primary flex-shrink-0" />
+                          )}
                         </div>
-                        <span className="text-xs text-muted-foreground">
-                          {reply.usageCount || 0}x
-                        </span>
-                      </div>
-                    </Card>
-                  ))}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex flex-wrap gap-1">
+                            {((isRTL ? reply.keywordsAr : reply.keywordsEn) ?? []).slice(0, 2).map((keyword, idx) => (
+                              <Badge key={idx} variant="outline" className="text-xs">
+                                {keyword}
+                              </Badge>
+                            ))}
+                          </div>
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                            {replyMappings.length > 0 && (
+                              <span className="flex items-center gap-1">
+                                <Link2 className="w-3 h-3" />
+                                {replyMappings.length}
+                              </span>
+                            )}
+                            <span>
+                              {reply.usageCount || 0}x
+                            </span>
+                          </div>
+                        </div>
+                      </Card>
+                    );
+                  })}
                 </div>
               )}
             </ScrollArea>
