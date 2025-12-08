@@ -970,8 +970,9 @@ export async function registerRoutes(
     });
   }));
 
-  // AI Text Analysis API
-  app.post("/api/ai/analyze", asyncHandler(async (req, res) => {
+  // AI Text Analysis API - Protected with multi-tenant isolation
+  app.post("/api/ai/analyze", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
     const { text } = req.body;
     if (!text) {
       return res.status(400).json({ message: "text is required" });
@@ -979,7 +980,7 @@ export async function registerRoutes(
     
     const { analyzeText, findBestReply } = await import("./services/aiProcessor");
     const analysis = await analyzeText(text);
-    const replyMatch = await findBestReply(analysis);
+    const replyMatch = await findBestReply(userId, analysis);
     
     res.json({
       analysis,
@@ -992,17 +993,10 @@ export async function registerRoutes(
     });
   }));
 
-  // Process pending webhook events
+  // Process pending webhook events with tenant-aware auto-reply engine
   app.post("/api/ai/process-webhooks", asyncHandler(async (_req, res) => {
-    const { processWebhookMessage } = await import("./services/aiProcessor");
-    const events = await storage.getWebhookEvents();
-    const pendingEvents = events.filter(e => e.status === "pending");
-    
-    const results = [];
-    for (const event of pendingEvents.slice(0, 10)) {
-      const result = await processWebhookMessage(event);
-      results.push({ eventId: event.id, ...result });
-    }
+    const { processAutoReplies } = await import("./services/autoReplyEngine");
+    const results = await processAutoReplies();
     
     res.json({
       processed: results.length,

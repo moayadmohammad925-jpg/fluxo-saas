@@ -124,9 +124,16 @@ export interface IStorage {
 
   // Webhook Event methods
   getWebhookEvents(): Promise<WebhookEvent[]>;
+  getWebhookEventsByStatus(status: string): Promise<WebhookEvent[]>;
   getWebhookEvent(id: string): Promise<WebhookEvent | undefined>;
   createWebhookEvent(event: InsertWebhookEvent): Promise<WebhookEvent>;
   updateWebhookEvent(id: string, event: Partial<InsertWebhookEvent>): Promise<WebhookEvent | undefined>;
+
+  // Platform Connection lookup for tenant identification
+  getPlatformConnectionByPageId(pageId: string): Promise<PlatformConnection | undefined>;
+
+  // Post lookup by external ID for comment matching - scoped by userId for tenant isolation
+  getPostByExternalPostId(userId: string, externalPostId: string): Promise<Post | undefined>;
 
   // Two-Factor Authentication methods
   getTwoFactorAuth(userId: string): Promise<TwoFactorAuth | undefined>;
@@ -563,6 +570,22 @@ export class DatabaseStorage implements IStorage {
 
   async updateWebhookEvent(id: string, event: Partial<InsertWebhookEvent>): Promise<WebhookEvent | undefined> {
     const result = await db.update(webhookEvents).set(event).where(eq(webhookEvents.id, id)).returning();
+    return result[0];
+  }
+
+  async getWebhookEventsByStatus(status: string): Promise<WebhookEvent[]> {
+    return db.select().from(webhookEvents).where(eq(webhookEvents.status, status)).orderBy(asc(webhookEvents.createdAt)).limit(100);
+  }
+
+  async getPlatformConnectionByPageId(pageId: string): Promise<PlatformConnection | undefined> {
+    const result = await db.select().from(platformConnections).where(eq(platformConnections.pageId, pageId));
+    return result[0];
+  }
+
+  async getPostByExternalPostId(userId: string, externalPostId: string): Promise<Post | undefined> {
+    const result = await db.select().from(posts).where(
+      and(eq(posts.userId, userId), eq(posts.postId, externalPostId))
+    );
     return result[0];
   }
 
