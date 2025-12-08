@@ -24,6 +24,7 @@ export const users = pgTable("users", {
   profileImageUrl: varchar("profile_image_url"),
   storeName: varchar("store_name"),
   preferredLanguage: varchar("preferred_language").default("en"), // en, ar
+  isAdmin: boolean("is_admin").default(false), // Admin role for testimonial approval
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -412,3 +413,33 @@ export const insertUserSettingsSchema = createInsertSchema(userSettings).omit({
 });
 export type InsertUserSettings = z.infer<typeof insertUserSettingsSchema>;
 export type UserSettings = typeof userSettings.$inferSelect;
+
+// Testimonials/Feedback system (Bilingual, Multi-tenant)
+export const testimonials = pgTable("testimonials", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // User who submitted the testimonial
+  name: text("name").notNull(), // Display name
+  avatar: text("avatar"), // User avatar URL
+  companyName: text("company_name"), // Optional company name
+  rating: integer("rating").notNull().default(5), // 1-5 stars
+  textEn: text("text_en").notNull(), // English testimonial text
+  textAr: text("text_ar").notNull(), // Arabic testimonial text
+  status: text("status").default("pending"), // pending, approved, rejected
+  adminNotes: text("admin_notes"), // Admin notes for rejection reason
+  approvedBy: varchar("approved_by"), // Admin user ID who approved/rejected
+  approvedAt: timestamp("approved_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertTestimonialSchema = createInsertSchema(testimonials).omit({ 
+  id: true, 
+  createdAt: true,
+  updatedAt: true,
+  approvedAt: true,
+  approvedBy: true,
+  adminNotes: true,
+  status: true
+});
+export type InsertTestimonial = z.infer<typeof insertTestimonialSchema>;
+export type Testimonial = typeof testimonials.$inferSelect;

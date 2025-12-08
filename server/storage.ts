@@ -31,6 +31,8 @@ import {
   type InsertStoreInsights,
   type PostReplyMapping,
   type InsertPostReplyMapping,
+  type Testimonial,
+  type InsertTestimonial,
   users,
   posts,
   replies,
@@ -45,6 +47,7 @@ import {
   twoFactorAuth,
   storeInsights,
   postReplyMappings,
+  testimonials,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and } from "drizzle-orm";
@@ -153,6 +156,17 @@ export interface IStorage {
   createPostReplyMapping(mapping: InsertPostReplyMapping): Promise<PostReplyMapping>;
   deletePostReplyMapping(userId: string, id: string): Promise<boolean>;
   deletePostReplyMappingsByPostAndReply(userId: string, postId: string, replyId: string): Promise<boolean>;
+
+  // Testimonials - Multi-tenant with admin approval
+  getTestimonials(): Promise<Testimonial[]>;
+  getApprovedTestimonials(): Promise<Testimonial[]>;
+  getUserTestimonials(userId: string): Promise<Testimonial[]>;
+  getTestimonial(id: string): Promise<Testimonial | undefined>;
+  createTestimonial(testimonial: InsertTestimonial): Promise<Testimonial>;
+  updateTestimonial(id: string, testimonial: Partial<Testimonial>): Promise<Testimonial | undefined>;
+  deleteTestimonial(userId: string, id: string): Promise<boolean>;
+  approveTestimonial(id: string, adminUserId: string): Promise<Testimonial | undefined>;
+  rejectTestimonial(id: string, adminUserId: string, adminNotes?: string): Promise<Testimonial | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -675,6 +689,64 @@ export class DatabaseStorage implements IStorage {
       )
     ).returning();
     return result.length > 0;
+  }
+
+  // Testimonials methods
+  async getTestimonials(): Promise<Testimonial[]> {
+    return db.select().from(testimonials).orderBy(desc(testimonials.createdAt));
+  }
+
+  async getApprovedTestimonials(): Promise<Testimonial[]> {
+    return db.select().from(testimonials).where(eq(testimonials.status, "approved")).orderBy(desc(testimonials.createdAt));
+  }
+
+  async getUserTestimonials(userId: string): Promise<Testimonial[]> {
+    return db.select().from(testimonials).where(eq(testimonials.userId, userId)).orderBy(desc(testimonials.createdAt));
+  }
+
+  async getTestimonial(id: string): Promise<Testimonial | undefined> {
+    const result = await db.select().from(testimonials).where(eq(testimonials.id, id));
+    return result[0];
+  }
+
+  async createTestimonial(testimonial: InsertTestimonial): Promise<Testimonial> {
+    const result = await db.insert(testimonials).values({
+      ...testimonial,
+      status: "pending",
+    }).returning();
+    return result[0];
+  }
+
+  async updateTestimonial(id: string, testimonial: Partial<Testimonial>): Promise<Testimonial | undefined> {
+    const updateData = { ...testimonial, updatedAt: new Date() };
+    const result = await db.update(testimonials).set(updateData).where(eq(testimonials.id, id)).returning();
+    return result[0];
+  }
+
+  async deleteTestimonial(userId: string, id: string): Promise<boolean> {
+    const result = await db.delete(testimonials).where(and(eq(testimonials.id, id), eq(testimonials.userId, userId))).returning();
+    return result.length > 0;
+  }
+
+  async approveTestimonial(id: string, adminUserId: string): Promise<Testimonial | undefined> {
+    const result = await db.update(testimonials).set({
+      status: "approved",
+      approvedBy: adminUserId,
+      approvedAt: new Date(),
+      updatedAt: new Date(),
+    }).where(eq(testimonials.id, id)).returning();
+    return result[0];
+  }
+
+  async rejectTestimonial(id: string, adminUserId: string, adminNotes?: string): Promise<Testimonial | undefined> {
+    const result = await db.update(testimonials).set({
+      status: "rejected",
+      approvedBy: adminUserId,
+      approvedAt: new Date(),
+      adminNotes: adminNotes || null,
+      updatedAt: new Date(),
+    }).where(eq(testimonials.id, id)).returning();
+    return result[0];
   }
 }
 
