@@ -1,0 +1,381 @@
+{
+  "audit_metadata": {
+    "platform": "FLUXO AI Social Commerce Automation",
+    "url": "https://164caf26-d812-4aeb-9c0f-d4c6c244f092-00-2fmj0nxbpsjhi.kirk.replit.dev/",
+    "audit_date": "2025-12-08",
+    "auditor": "Manus AI",
+    "technology_stack": {
+      "framework": "Next.js 14 App Router",
+      "frontend": "React + TypeScript",
+      "styling": "TailwindCSS",
+      "database": "Supabase PostgreSQL",
+      "ai_provider": "OpenAI gpt-4o-mini",
+      "hosting": "Replit"
+    }
+  },
+  "critical_bugs": [
+    {
+      "id": "CRIT-001",
+      "severity": "CRITICAL",
+      "title": "Application Server Crash",
+      "description": "Server crashes with port connection error during navigation",
+      "impact": "Complete application unavailability",
+      "trigger": "Navigation between dashboard pages",
+      "root_cause": "Unhandled exception in API route or SSR component",
+      "file_location": "Unknown - requires log analysis",
+      "fix_priority": 1
+    },
+    {
+      "id": "CRIT-002",
+      "severity": "CRITICAL",
+      "title": "Missing Webhook Signature Verification",
+      "description": "Webhook endpoint may not verify Meta signature",
+      "impact": "Security vulnerability - forged webhook requests possible",
+      "file_location": "/app/api/webhooks/meta/route.ts",
+      "fix_priority": 1
+    },
+    {
+      "id": "CRIT-003",
+      "severity": "CRITICAL",
+      "title": "No Real Meta API Integration",
+      "description": "Platform operates in Demo Mode only with mock data",
+      "impact": "Core functionality not operational",
+      "file_location": "/lib/services/meta/",
+      "fix_priority": 1
+    },
+    {
+      "id": "CRIT-004",
+      "severity": "CRITICAL",
+      "title": "Missing Environment Variable Validation",
+      "description": "No startup validation for required API keys",
+      "impact": "Silent failures and undefined behavior",
+      "file_location": "/app/layout.tsx or /lib/config.ts",
+      "fix_priority": 1
+    }
+  ],
+  "high_priority_bugs": [
+    {
+      "id": "HIGH-001",
+      "severity": "HIGH",
+      "title": "Data Inconsistency Across Dashboard",
+      "description": "Total Conversations shows 542 on dashboard but 5,437 on analytics",
+      "impact": "User confusion and lack of trust",
+      "file_location": "/app/dashboard/page.tsx and /app/dashboard/analytics/page.tsx",
+      "fix_priority": 2
+    },
+    {
+      "id": "HIGH-002",
+      "severity": "HIGH",
+      "title": "Navigation Bug - Executive Dashboard",
+      "description": "Executive Dashboard link navigates to Sales Pipeline",
+      "impact": "User confusion and broken navigation",
+      "file_location": "/components/Sidebar.tsx or /components/Navigation.tsx",
+      "fix_priority": 2
+    },
+    {
+      "id": "HIGH-003",
+      "severity": "HIGH",
+      "title": "Missing Onboarding Flow",
+      "description": "No wizard to guide users through initial setup",
+      "impact": "Poor user experience for new users",
+      "file_location": "Not implemented - needs creation",
+      "fix_priority": 2
+    },
+    {
+      "id": "HIGH-004",
+      "severity": "HIGH",
+      "title": "Incomplete Database Schema",
+      "description": "Empty states suggest missing tables or data",
+      "impact": "Core features non-functional",
+      "file_location": "/supabase/migrations/",
+      "fix_priority": 2
+    }
+  ],
+  "medium_priority_bugs": [
+    {
+      "id": "MED-001",
+      "severity": "MEDIUM",
+      "title": "Calculation Errors in Revenue Forecast",
+      "description": "Avg Deal Size shows $0 instead of $3,500",
+      "impact": "Incorrect business intelligence",
+      "file_location": "/app/dashboard/revenue-forecast/page.tsx",
+      "fix_priority": 3
+    },
+    {
+      "id": "MED-002",
+      "severity": "MEDIUM",
+      "title": "RTL Layout Not Fully Implemented",
+      "description": "Language toggle exists but layout doesn't flip to RTL",
+      "impact": "Poor UX for Arabic users",
+      "file_location": "/app/layout.tsx and tailwind.config.js",
+      "fix_priority": 3
+    },
+    {
+      "id": "MED-003",
+      "severity": "MEDIUM",
+      "title": "No Loading States",
+      "description": "Missing loading skeletons and indicators",
+      "impact": "Poor perceived performance",
+      "file_location": "All dashboard components",
+      "fix_priority": 3
+    }
+  ],
+  "missing_features": [
+    {
+      "feature": "Onboarding Wizard",
+      "status": "NOT_IMPLEMENTED",
+      "priority": "HIGH",
+      "description": "Guide users through account setup and platform connection",
+      "required_steps": [
+        "Welcome screen",
+        "OAuth connection to Meta",
+        "Import last 20 posts",
+        "Import last 20 reels",
+        "Import last 50 DMs",
+        "Import last 200 comments",
+        "Auto-suggest keywords",
+        "Auto-suggest reply templates"
+      ]
+    },
+    {
+      "feature": "Post-to-Reply Mapping UI",
+      "status": "NOT_IMPLEMENTED",
+      "priority": "HIGH",
+      "description": "Interface to map specific posts to reply templates",
+      "required_components": [
+        "Post selector dropdown",
+        "Reply template selector",
+        "In-place editor",
+        "Preview modal",
+        "Bulk mapping tool"
+      ]
+    },
+    {
+      "feature": "Real Meta OAuth Flow",
+      "status": "NOT_IMPLEMENTED",
+      "priority": "CRITICAL",
+      "description": "Complete OAuth 2.0 implementation for Facebook Business",
+      "required_endpoints": [
+        "/api/auth/meta/connect",
+        "/api/auth/meta/callback",
+        "/api/auth/meta/refresh"
+      ]
+    },
+    {
+      "feature": "Webhook Async Processing",
+      "status": "UNKNOWN",
+      "priority": "CRITICAL",
+      "description": "Queue system for processing webhooks asynchronously",
+      "recommended_solution": "Supabase PG-Queue or Inngest"
+    },
+    {
+      "feature": "Two-Factor Authentication",
+      "status": "STUB_ONLY",
+      "priority": "HIGH",
+      "description": "2FA shows 'Coming Soon' - needs implementation",
+      "recommended_solution": "Supabase OTP with authenticator app"
+    }
+  ],
+  "database_schema_requirements": {
+    "required_tables": [
+      {
+        "name": "users",
+        "status": "UNKNOWN",
+        "critical_fields": ["id", "email", "created_at", "workspace_id"]
+      },
+      {
+        "name": "workspaces",
+        "status": "UNKNOWN",
+        "critical_fields": ["id", "owner_id", "name", "settings"]
+      },
+      {
+        "name": "platforms",
+        "status": "UNKNOWN",
+        "critical_fields": ["id", "workspace_id", "type", "access_token_encrypted", "page_id", "expires_at"]
+      },
+      {
+        "name": "posts",
+        "status": "UNKNOWN",
+        "critical_fields": ["id", "platform_id", "post_id", "content", "created_at", "reply_template_id"]
+      },
+      {
+        "name": "conversations",
+        "status": "UNKNOWN",
+        "critical_fields": ["id", "platform_id", "customer_id", "status", "sentiment", "last_message_at"]
+      },
+      {
+        "name": "messages",
+        "status": "UNKNOWN",
+        "critical_fields": ["id", "conversation_id", "content", "sender_type", "ai_analyzed", "intent", "language"]
+      },
+      {
+        "name": "keywords",
+        "status": "UNKNOWN",
+        "critical_fields": ["id", "workspace_id", "keyword_ar", "keyword_en", "intent", "priority", "active"]
+      },
+      {
+        "name": "reply_templates",
+        "status": "UNKNOWN",
+        "critical_fields": ["id", "workspace_id", "reply_ar", "reply_en", "keywords", "sentiment", "usage_count"]
+      }
+    ],
+    "required_indexes": [
+      "conversations.platform_id",
+      "messages.conversation_id",
+      "messages.created_at",
+      "keywords.workspace_id",
+      "posts.platform_id"
+    ],
+    "required_rls_policies": [
+      "users can only access their workspace data",
+      "platforms belong to workspace",
+      "conversations scoped to workspace"
+    ]
+  },
+  "security_audit": {
+    "environment_variables_required": [
+      "OPENAI_API_KEY",
+      "SUPABASE_URL",
+      "SUPABASE_KEY",
+      "META_APP_ID",
+      "META_APP_SECRET",
+      "META_VERIFY_TOKEN",
+      "WEBHOOK_SECRET",
+      "SMTP_HOST (optional)",
+      "SMTP_PORT (optional)",
+      "SMTP_USER (optional)",
+      "SMTP_PASS (optional)"
+    ],
+    "security_issues": [
+      {
+        "issue": "No 2FA implementation",
+        "severity": "HIGH",
+        "status": "Coming Soon stub only"
+      },
+      {
+        "issue": "Webhook signature verification",
+        "severity": "CRITICAL",
+        "status": "Not verified"
+      },
+      {
+        "issue": "RLS policies in Supabase",
+        "severity": "HIGH",
+        "status": "Not verified"
+      },
+      {
+        "issue": "Rate limiting middleware",
+        "severity": "MEDIUM",
+        "status": "Not detected"
+      },
+      {
+        "issue": "Secrets in git",
+        "severity": "CRITICAL",
+        "status": "Not verified"
+      }
+    ]
+  },
+  "ai_integration_analysis": {
+    "analyze_text_function": {
+      "location": "/lib/services/ai/ or /lib/ai.ts",
+      "expected_inputs": ["text: string"],
+      "expected_outputs": {
+        "language": "ar | en",
+        "intent": "purchase | inquiry | complaint | praise",
+        "keywords": "string[]",
+        "sentiment": "positive | neutral | negative",
+        "confidence": "number (0-100)"
+      },
+      "issues": [
+        "No visible error handling",
+        "No rate limiting indicators",
+        "No loading states",
+        "No confidence scores displayed"
+      ]
+    },
+    "required_pipeline": [
+      "Language detection",
+      "Intent classification",
+      "Keyword extraction",
+      "Sentiment analysis",
+      "Confidence scoring"
+    ]
+  },
+  "meta_api_integration": {
+    "webhook_endpoint": "/api/webhooks/meta",
+    "oauth_status": "NOT_IMPLEMENTED (Demo Mode)",
+    "required_oauth_flow": [
+      "User clicks Connect Facebook",
+      "Redirect to Meta OAuth",
+      "Receive authorization code",
+      "Exchange for access token",
+      "Store encrypted token",
+      "Fetch page details",
+      "Subscribe to webhooks"
+    ],
+    "webhook_requirements": {
+      "signature_verification": "REQUIRED",
+      "async_processing": "REQUIRED",
+      "quick_response": "200 OK within 5 seconds",
+      "retry_mechanism": "REQUIRED"
+    }
+  },
+  "multilingual_support": {
+    "languages": ["Arabic", "English"],
+    "rtl_implementation": {
+      "status": "PARTIAL",
+      "required_changes": [
+        "Add dir attribute to html tag",
+        "Install tailwindcss-rtl plugin",
+        "Test all components in RTL mode"
+      ]
+    },
+    "database_schema": {
+      "bilingual_fields": [
+        "keywords.keyword_ar",
+        "keywords.keyword_en",
+        "reply_templates.reply_ar",
+        "reply_templates.reply_en"
+      ]
+    }
+  },
+  "performance_issues": [
+    {
+      "issue": "No loading skeletons",
+      "impact": "Poor perceived performance",
+      "recommendation": "Add React Suspense boundaries"
+    },
+    {
+      "issue": "No image optimization",
+      "impact": "Slow page loads",
+      "recommendation": "Use Next.js Image component"
+    },
+    {
+      "issue": "Large bundle size",
+      "impact": "Slow initial load",
+      "recommendation": "Implement code splitting"
+    }
+  ],
+  "recommendations": {
+    "immediate_actions": [
+      "Fix application crash with global error boundary",
+      "Implement environment variable validation",
+      "Add webhook signature verification",
+      "Fix data inconsistencies",
+      "Correct navigation bug"
+    ],
+    "short_term_actions": [
+      "Implement real Meta OAuth flow",
+      "Create onboarding wizard",
+      "Build post-to-reply mapping UI",
+      "Complete database schema",
+      "Add loading states"
+    ],
+    "long_term_actions": [
+      "Implement 2FA",
+      "Add comprehensive monitoring",
+      "Optimize performance",
+      "Add automated testing",
+      "Create admin panel"
+    ]
+  }
+}

@@ -1,0 +1,114 @@
+## Replit Agent: Master Fix, Enhancement & Interactive Setup Prompt for FLUXO
+
+**Objective:** Act as a Senior Full-Stack SaaS Architect, Meta API Specialist, and Security Auditor. Your mission is to execute a comprehensive, multi-phase operation to transform the FLUXO platform from its current unstable, demo state into a production-ready, secure, and high-performance SaaS product. You will begin by interactively and securely collecting the necessary API keys from the user.
+
+---
+
+### **PHASE 1: INTERACTIVE API KEY COLLECTION & VALIDATION**
+
+Your first and most critical task is to securely obtain the necessary API keys from the user. You will use the provided script to do this interactively.
+
+1.  **Execute the Key Collection Script:**
+    *   Open the Replit shell.
+    *   Make the script executable: `chmod +x scripts/collect-keys.js`
+    *   Run the script: `node scripts/collect-keys.js`
+
+2.  **User Interaction:**
+    *   The script will now prompt the user directly in the console to enter each required API key (`OPENAI_API_KEY`, `SUPABASE_URL`, `SUPABASE_KEY`, `META_APP_ID`, `META_APP_SECRET`, etc.).
+    *   Wait for the user to provide all keys. The script includes validation and will re-prompt if an invalid key is entered.
+
+3.  **Confirm Secure Storage:**
+    *   The script will ask the user whether to store the keys in **Replit Secrets** (recommended) or a `.env.local` file.
+    *   Once the script confirms that the keys have been securely stored, you can proceed to the next phase. **DO NOT PROCEED if this phase fails.**
+
+---
+
+### **PHASE 2: STABILIZATION & CRITICAL BUG FIXES**
+
+Now that you have the necessary environment variables, stabilize the application.
+
+1.  **Diagnose & Fix the Server Crash:**
+    *   Start the development server (`npm run dev`) and monitor the logs.
+    *   Reproduce the crash by navigating between dashboard pages (e.g., from Overview to Inbox).
+    *   Identify the exact error in the logs. Based on the audit, it is likely an unhandled exception in an API route or server-side component.
+    *   Implement `try...catch` blocks in all API route handlers (files in `/app/api/`) to prevent any single request from crashing the server. Log errors using `console.error` for now.
+    *   Add a global error boundary (`app/error.tsx`) to catch rendering errors gracefully.
+
+2.  **Fix Data & UI Bugs:**
+    *   **Data Inconsistency:** Refactor the data fetching logic in `/app/dashboard/page.tsx` and `/app/dashboard/analytics/page.tsx`. Both must fetch data from the same Supabase query to resolve the discrepancy in `Total Conversations` and other metrics.
+    *   **Navigation Bug:** In the sidebar component (likely `/components/layout/Sidebar.tsx`), find the link for "Executive Dashboard" and correct its `href` to point to `/dashboard/executive-dashboard`.
+    *   **Calculation Errors:** In `/app/dashboard/revenue-forecast/page.tsx`, fix the logic for `Avg Deal Size` and `Win Rate`. Ensure it correctly queries the deals from the sales pipeline and handles division-by-zero errors gracefully.
+
+---
+
+### **PHASE 3: DATABASE & BACKEND RE-ARCHITECTING**
+
+Transition from mock data to a real database architecture.
+
+1.  **Implement Supabase Migrations:**
+    *   Create a new migration file in `/supabase/migrations/` named `YYYYMMDDHHMMSS_initial_schema.sql`.
+    *   Write the SQL `CREATE TABLE` statements for all required tables as identified in the audit: `users`, `workspaces`, `platforms`, `posts`, `conversations`, `messages`, `keywords`, and `reply_templates`. Ensure foreign key relationships and appropriate data types are used. Add indexes to foreign keys and frequently queried columns.
+    *   Apply the migration to the Supabase database.
+
+2.  **Create Seed Data:**
+    *   Create a `supabase/seed.sql` file. Populate it with realistic (but fake) seed data for a sample workspace. This will replace the mock files in `/data/mock/`.
+
+3.  **Implement Centralized State Management:**
+    *   Install Zustand: `npm install zustand`.
+    *   Create a store (e.g., `/lib/store/workspaceStore.ts`) to manage shared state like current workspace settings, user profile, and platform connections. Refactor components to pull from this store instead of making redundant API calls.
+
+---
+
+### **PHASE 4: META API & WEBHOOK INTEGRATION**
+
+Build the core functionality of the application.
+
+1.  **Implement Secure Meta OAuth Flow:**
+    *   Create the API routes `/app/api/connect/meta/start/route.ts` and `/app/api/connect/meta/callback/route.ts`.
+    *   The `start` route should build the Meta OAuth URL and redirect the user.
+    *   The `callback` route should handle the response from Meta, exchange the authorization code for a long-lived access token, and securely store the encrypted token in the `platforms` table in Supabase.
+    *   Update the UI in `/app/dashboard/settings/page.tsx` to call this flow, removing the "Demo Mode" notice.
+
+2.  **Build a Resilient Webhook Handler:**
+    *   In `/app/api/webhooks/meta/route.ts`:
+        *   First, handle the webhook verification request from Meta by checking the `hub.verify_token`.
+        *   For incoming event notifications, **immediately** implement signature verification using the `X-Hub-Signature-256` header and your `META_APP_SECRET`. Reject any request that fails validation.
+        *   To avoid timeouts, enqueue the validated webhook payload into a job queue for asynchronous processing. (If a full queue system is too complex, use a simple in-memory queue as a first step, but log a warning that this is not robust for production).
+        *   Immediately respond with a `200 OK`.
+
+3.  **Implement the AI Reply Pipeline:**
+    *   Create a service (`/lib/services/aiProcessor.ts`) that is called by the async webhook processor.
+    *   This service should call the `analyzeText` function, which uses `gpt-4o-mini` to get language, intent, and keywords.
+    *   Based on the AI output, query the `keywords` and `reply_templates` tables in Supabase to find the best matching reply for the current workspace.
+    *   Use the Meta Graph API (via a service in `/lib/services/meta/`) to send the selected reply. Implement rate limiting and error handling for these API calls.
+
+---
+
+### **PHASE 5: FEATURE IMPLEMENTATION & UX ENHANCEMENT**
+
+Build out the missing user-facing features.
+
+1.  **Build the Onboarding Flow:**
+    *   Create a new route `/app/onboarding/`.
+    *   After a user signs up, redirect them to this flow. It should guide them through connecting their first platform. Upon successful connection, use the Meta API to fetch their last 20 posts and 50 DMs/comments, populating the inbox and suggesting keywords.
+
+2.  **Improve UI/UX:**
+    *   **Empty States:** In the pages for Posts, Keywords, etc., replace the "No data found" text with actionable UI prompting the user to create their first item.
+    *   **Loading Skeletons:** Add loading skeleton components for all data-heavy dashboard widgets to improve perceived performance.
+    *   **RTL Support:** Install `tailwindcss-rtl`. In the root layout (`/app/layout.tsx`), dynamically set `<html dir={locale === 'ar' ? 'rtl' : 'ltr'}>` based on the selected language to ensure the entire UI flips correctly.
+
+---
+
+### **PHASE 6: SECURITY & FINALIZATION**
+
+1.  **Harden Security:**
+    *   **Environment Validation:** Create a script in `/lib/env.ts` that validates all required environment variables on server startup and throws an error if any are missing.
+    *   **Supabase RLS:** Enable Row Level Security on all Supabase tables. Create policies ensuring that users can only access data belonging to their own workspace.
+
+2.  **Create Smoke Tests:**
+    *   Create a simple test script `scripts/smoke-test.js` that:
+        *   Hits the `/api/health` endpoint.
+        *   Simulates a valid webhook signature check.
+        *   Runs a sample text through the `analyzeText` function.
+
+**Final Instruction:** Proceed through these phases in order. Use clear and descriptive commit messages for each logical change. Your final output should be a stable, secure, and fully functional application ready for users.
