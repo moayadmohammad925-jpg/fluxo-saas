@@ -27,6 +27,7 @@ import SalesTeam from "@/pages/sales-team";
 import HistoricalTrends from "@/pages/historical-trends";
 import Onboarding from "@/pages/onboarding";
 import PostMappings from "@/pages/post-mappings";
+import AdminTestimonials from "@/pages/admin-testimonials";
 
 function LoadingScreen() {
   return (
@@ -171,6 +172,13 @@ function Router() {
         <ProtectedRoute>
           <DashboardLayout>
             <HistoricalTrends />
+          </DashboardLayout>
+        </ProtectedRoute>
+      </Route>
+      <Route path="/dashboard/admin-testimonials">
+        <ProtectedRoute>
+          <DashboardLayout>
+            <AdminTestimonials />
           </DashboardLayout>
         </ProtectedRoute>
       </Route>

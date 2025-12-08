@@ -29,6 +29,7 @@ import {
   Users,
   History,
   Link2,
+  Star,
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
@@ -49,6 +50,7 @@ export function AppSidebar() {
     { icon: Link2, label: isRTL ? "ربط الردود" : "Post Mappings", path: "/dashboard/post-mappings" },
     { icon: Inbox, label: t("dashboard.inbox"), path: "/dashboard/inbox" },
     { icon: BarChart3, label: t("dashboard.analytics"), path: "/dashboard/analytics" },
+    { icon: Star, label: isRTL ? "إدارة التقييمات" : "Testimonials", path: "/dashboard/admin-testimonials" },
     { icon: Settings, label: t("dashboard.settings"), path: "/dashboard/settings" },
   ];
 

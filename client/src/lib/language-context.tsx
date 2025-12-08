@@ -429,6 +429,104 @@ const translations: Record<string, Record<Language, string>> = {
     en: "Messenger",
     ar: "ماسنجر"
   },
+  // Testimonials
+  "testimonials.title": {
+    en: "What Our Customers Say",
+    ar: "ماذا يقول عملاؤنا"
+  },
+  "testimonials.subtitle": {
+    en: "Trusted by thousands of sellers across the region",
+    ar: "موثوق به من آلاف البائعين في المنطقة"
+  },
+  "testimonials.management": {
+    en: "Testimonials Management",
+    ar: "إدارة التقييمات"
+  },
+  "testimonials.management.desc": {
+    en: "Review and approve customer testimonials",
+    ar: "قم بمراجعة والموافقة على تقييمات العملاء"
+  },
+  "testimonials.pending": {
+    en: "Pending",
+    ar: "قيد المراجعة"
+  },
+  "testimonials.approved": {
+    en: "Approved",
+    ar: "تمت الموافقة"
+  },
+  "testimonials.rejected": {
+    en: "Rejected",
+    ar: "مرفوض"
+  },
+  "testimonials.approve": {
+    en: "Approve",
+    ar: "موافقة"
+  },
+  "testimonials.reject": {
+    en: "Reject",
+    ar: "رفض"
+  },
+  "testimonials.noPending": {
+    en: "No pending testimonials",
+    ar: "لا توجد تقييمات قيد المراجعة"
+  },
+  "testimonials.noApproved": {
+    en: "No approved testimonials",
+    ar: "لا توجد تقييمات موافق عليها"
+  },
+  "testimonials.noRejected": {
+    en: "No rejected testimonials",
+    ar: "لا توجد تقييمات مرفوضة"
+  },
+  "testimonials.approvedSuccess": {
+    en: "Testimonial approved successfully",
+    ar: "تمت الموافقة على التقييم بنجاح"
+  },
+  "testimonials.rejectedSuccess": {
+    en: "Testimonial rejected",
+    ar: "تم رفض التقييم"
+  },
+  // Feedback form
+  "feedback.title": {
+    en: "Share Your Experience",
+    ar: "شاركنا تجربتك"
+  },
+  "feedback.name": {
+    en: "Your Name",
+    ar: "اسمك"
+  },
+  "feedback.company": {
+    en: "Company Name (Optional)",
+    ar: "اسم الشركة (اختياري)"
+  },
+  "feedback.rating": {
+    en: "Rating",
+    ar: "التقييم"
+  },
+  "feedback.textEn": {
+    en: "Your feedback in English",
+    ar: "تقييمك بالإنجليزية"
+  },
+  "feedback.textAr": {
+    en: "Your feedback in Arabic",
+    ar: "تقييمك بالعربية"
+  },
+  "feedback.submit": {
+    en: "Submit Feedback",
+    ar: "إرسال التقييم"
+  },
+  "feedback.success": {
+    en: "Thank you for your feedback!",
+    ar: "شكراً لتقييمك!"
+  },
+  "feedback.successDesc": {
+    en: "Your testimonial has been submitted for review.",
+    ar: "تم إرسال تقييمك للمراجعة."
+  },
+  "feedback.error": {
+    en: "Failed to submit feedback",
+    ar: "فشل في إرسال التقييم"
+  },
 };
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);

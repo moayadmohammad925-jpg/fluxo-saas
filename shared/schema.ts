@@ -423,7 +423,7 @@ export const testimonials = pgTable("testimonials", {
   companyName: text("company_name"), // Optional company name
   rating: integer("rating").notNull().default(5), // 1-5 stars
   textEn: text("text_en").notNull(), // English testimonial text
-  textAr: text("text_ar").notNull(), // Arabic testimonial text
+  textAr: text("text_ar"), // Arabic testimonial text (optional)
   status: text("status").default("pending"), // pending, approved, rejected
   adminNotes: text("admin_notes"), // Admin notes for rejection reason
   approvedBy: varchar("approved_by"), // Admin user ID who approved/rejected

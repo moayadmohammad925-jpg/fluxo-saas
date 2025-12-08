@@ -23,6 +23,7 @@ import {
   Loader2
 } from "lucide-react";
 import { SiFacebook, SiInstagram, SiMessenger } from "react-icons/si";
+import { TestimonialsSection } from "@/components/testimonials-section";
 
 export default function LandingPage() {
   const { t, isRTL } = useLanguage();
@@ -384,6 +385,9 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+
+      {/* Testimonials */}
+      <TestimonialsSection />
 
       {/* Pricing Preview */}
       <section id="pricing" className="py-24">

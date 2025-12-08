@@ -16,6 +16,7 @@ import {
   insertPlatformConnectionSchema,
   insertWebhookEventSchema,
   insertPostReplyMappingSchema,
+  insertTestimonialSchema,
 } from "@shared/schema";
 
 const asyncHandler = (fn: (req: Request, res: Response, next: NextFunction) => Promise<any>) => 
@@ -1293,6 +1294,94 @@ export async function registerRoutes(
     const deleted = await storage.deletePostReplyMappingsByPostAndReply(userId, postId, replyId);
     if (!deleted) {
       return res.status(404).json({ message: "Mapping not found" });
+    }
+    res.status(204).send();
+  }));
+
+  // Testimonials API
+  // Public: Get approved testimonials for landing page
+  app.get("/api/testimonials/approved", asyncHandler(async (_req, res) => {
+    const testimonials = await storage.getApprovedTestimonials();
+    res.json(testimonials);
+  }));
+
+  // Authenticated: Get current user's testimonials
+  app.get("/api/testimonials/my", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const testimonials = await storage.getUserTestimonials(userId);
+    res.json(testimonials);
+  }));
+
+  // Admin: Get all testimonials
+  app.get("/api/testimonials", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const user = await storage.getUser(userId);
+    if (!user?.isAdmin) {
+      return res.status(403).json({ message: "Admin access required" });
+    }
+    const testimonials = await storage.getTestimonials();
+    res.json(testimonials);
+  }));
+
+  // Authenticated: Submit a testimonial
+  app.post("/api/testimonials", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const testimonialData = { ...req.body, userId };
+    const result = insertTestimonialSchema.safeParse(testimonialData);
+    if (!result.success) {
+      return res.status(400).json({ message: "Invalid testimonial data", errors: result.error.errors });
+    }
+    const testimonial = await storage.createTestimonial(result.data);
+    res.status(201).json(testimonial);
+  }));
+
+  // Admin: Approve a testimonial
+  app.patch("/api/testimonials/:id/approve", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const user = await storage.getUser(userId);
+    if (!user?.isAdmin) {
+      return res.status(403).json({ message: "Admin access required" });
+    }
+    const testimonial = await storage.approveTestimonial(req.params.id, userId);
+    if (!testimonial) {
+      return res.status(404).json({ message: "Testimonial not found" });
+    }
+    res.json(testimonial);
+  }));
+
+  // Admin: Reject a testimonial
+  app.patch("/api/testimonials/:id/reject", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const user = await storage.getUser(userId);
+    if (!user?.isAdmin) {
+      return res.status(403).json({ message: "Admin access required" });
+    }
+    const { adminNotes } = req.body;
+    const testimonial = await storage.rejectTestimonial(req.params.id, userId, adminNotes);
+    if (!testimonial) {
+      return res.status(404).json({ message: "Testimonial not found" });
+    }
+    res.json(testimonial);
+  }));
+
+  // Delete a testimonial (owner or admin)
+  app.delete("/api/testimonials/:id", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const user = await storage.getUser(userId);
+    const testimonial = await storage.getTestimonial(req.params.id);
+    
+    if (!testimonial) {
+      return res.status(404).json({ message: "Testimonial not found" });
+    }
+    
+    // Allow deletion if user is owner or admin
+    if (testimonial.userId !== userId && !user?.isAdmin) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+    
+    const deleted = await storage.deleteTestimonial(userId, req.params.id);
+    if (!deleted && !user?.isAdmin) {
+      return res.status(404).json({ message: "Testimonial not found" });
     }
     res.status(204).send();
   }));
