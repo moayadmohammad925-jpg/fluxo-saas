@@ -676,6 +676,42 @@ export async function registerRoutes(
       
       const accessToken = tokenData.access_token;
       
+      // Fetch user's pages to get page access token
+      let pageId: string | undefined;
+      let pageName: string | undefined;
+      let pageAccessToken: string | undefined;
+      let instagramAccountId: string | undefined;
+      
+      try {
+        // Get user's pages
+        const pagesResponse = await fetch(
+          `https://graph.facebook.com/v18.0/me/accounts?access_token=${accessToken}`
+        );
+        const pagesData = await pagesResponse.json() as { 
+          data?: Array<{ id: string; name: string; access_token: string }>;
+        };
+        
+        if (pagesData.data && pagesData.data.length > 0) {
+          const page = pagesData.data[0]; // Use first page
+          pageId = page.id;
+          pageName = page.name;
+          pageAccessToken = page.access_token;
+          
+          // For Instagram, get the linked Instagram Business Account
+          if (platform === 'instagram') {
+            const igResponse = await fetch(
+              `https://graph.facebook.com/v18.0/${pageId}?fields=instagram_business_account&access_token=${pageAccessToken}`
+            );
+            const igData = await igResponse.json() as { 
+              instagram_business_account?: { id: string } 
+            };
+            instagramAccountId = igData.instagram_business_account?.id;
+          }
+        }
+      } catch (pageErr) {
+        console.error('Failed to fetch page details:', pageErr);
+      }
+      
       // Check if connection already exists
       let connection = await storage.getPlatformConnectionByUserAndPlatform(userId, platform);
       
@@ -683,9 +719,14 @@ export async function registerRoutes(
         // Update existing connection
         connection = await storage.updatePlatformConnection(connection.id, {
           accessToken,
+          pageId,
+          pageName,
+          pageAccessToken,
+          instagramAccountId,
           isConnected: true,
           connectionStatus: 'connected',
           connectedAt: new Date(),
+          lastSyncAt: new Date(),
           lastError: null,
         });
       } else {
@@ -694,9 +735,14 @@ export async function registerRoutes(
           userId,
           platform,
           accessToken,
+          pageId,
+          pageName,
+          pageAccessToken,
+          instagramAccountId,
           isConnected: true,
           connectionStatus: 'connected',
           connectedAt: new Date(),
+          lastSyncAt: new Date(),
         });
       }
       
@@ -840,6 +886,63 @@ export async function registerRoutes(
       endpoints: {
         verification: '/api/webhooks/meta',
         handler: '/api/webhooks/meta',
+      },
+    });
+  }));
+
+  // AI Text Analysis API
+  app.post("/api/ai/analyze", asyncHandler(async (req, res) => {
+    const { text } = req.body;
+    if (!text) {
+      return res.status(400).json({ message: "text is required" });
+    }
+    
+    const { analyzeText, findBestReply } = await import("./services/aiProcessor");
+    const analysis = await analyzeText(text);
+    const replyMatch = await findBestReply(analysis);
+    
+    res.json({
+      analysis,
+      suggestedReply: replyMatch ? {
+        id: replyMatch.reply.id,
+        text: analysis.language === "ar" ? replyMatch.reply.replyAr : replyMatch.reply.replyEn,
+        score: replyMatch.score,
+        matchedKeywords: replyMatch.matchedKeywords,
+      } : null,
+    });
+  }));
+
+  // Process pending webhook events
+  app.post("/api/ai/process-webhooks", asyncHandler(async (_req, res) => {
+    const { processWebhookMessage } = await import("./services/aiProcessor");
+    const events = await storage.getWebhookEvents();
+    const pendingEvents = events.filter(e => e.status === "pending");
+    
+    const results = [];
+    for (const event of pendingEvents.slice(0, 10)) {
+      const result = await processWebhookMessage(event);
+      results.push({ eventId: event.id, ...result });
+    }
+    
+    res.json({
+      processed: results.length,
+      results,
+    });
+  }));
+
+  // Health check endpoint
+  app.get("/api/health", asyncHandler(async (_req, res) => {
+    const dbCheck = await storage.getSettings().then(() => true).catch(() => false);
+    const openaiConfigured = !!process.env.OPENAI_API_KEY;
+    const metaConfigured = !!process.env.META_APP_ID && !!process.env.META_APP_SECRET;
+    
+    res.json({
+      status: "healthy",
+      timestamp: new Date().toISOString(),
+      checks: {
+        database: dbCheck,
+        openai: openaiConfigured,
+        meta: metaConfigured,
       },
     });
   }));
