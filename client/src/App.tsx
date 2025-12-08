@@ -23,6 +23,7 @@ import RevenueForecast from "@/pages/revenue-forecast";
 import ExecutiveDashboard from "@/pages/executive-dashboard";
 import SalesTeam from "@/pages/sales-team";
 import HistoricalTrends from "@/pages/historical-trends";
+import Onboarding from "@/pages/onboarding";
 
 function DashboardLayout({ children }: { children: React.ReactNode }) {
   const style = {
@@ -52,6 +53,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={LandingPage} />
+      <Route path="/onboarding" component={Onboarding} />
       <Route path="/dashboard">
         <DashboardLayout>
           <Dashboard />
