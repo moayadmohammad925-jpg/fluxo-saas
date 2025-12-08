@@ -26,6 +26,8 @@ import {
   type InsertPostReplyMapping,
   type Testimonial,
   type InsertTestimonial,
+  type ApiCredentials,
+  type InsertApiCredentials,
   users,
   posts,
   replies,
@@ -38,6 +40,7 @@ import {
   storeInsights,
   postReplyMappings,
   testimonials,
+  apiCredentials,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and } from "drizzle-orm";
@@ -133,6 +136,12 @@ export interface IStorage {
   deleteTestimonial(userId: string, id: string): Promise<boolean>;
   approveTestimonial(id: string, adminUserId: string): Promise<Testimonial | undefined>;
   rejectTestimonial(id: string, adminUserId: string, adminNotes?: string): Promise<Testimonial | undefined>;
+
+  // API Credentials - Multi-tenant
+  getApiCredentials(userId: string): Promise<ApiCredentials | undefined>;
+  createApiCredentials(credentials: InsertApiCredentials): Promise<ApiCredentials>;
+  updateApiCredentials(userId: string, credentials: Partial<InsertApiCredentials>): Promise<ApiCredentials | undefined>;
+  deleteApiCredentials(userId: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
