@@ -19,15 +19,9 @@ import {
   MessageSquare,
   Key,
   Inbox,
-  BarChart3,
   Settings,
   Zap,
   LogOut,
-  Kanban,
-  TrendingUp,
-  PieChart,
-  Users,
-  History,
   Link2,
   Star,
 } from "lucide-react";
@@ -39,17 +33,11 @@ export function AppSidebar() {
 
   const menuItems = [
     { icon: LayoutDashboard, label: t("dashboard.overview"), path: "/dashboard" },
-    { icon: PieChart, label: isRTL ? "لوحة التنفيذية" : "Executive Dashboard", path: "/dashboard/executive" },
-    { icon: Kanban, label: isRTL ? "خط المبيعات" : "Sales Pipeline", path: "/dashboard/sales-pipeline" },
-    { icon: TrendingUp, label: isRTL ? "توقعات الإيرادات" : "Revenue Forecast", path: "/dashboard/revenue-forecast" },
-    { icon: Users, label: isRTL ? "فريق المبيعات" : "Sales Team", path: "/dashboard/sales-team" },
-    { icon: History, label: isRTL ? "الاتجاهات التاريخية" : "Historical Trends", path: "/dashboard/historical-trends" },
     { icon: FileText, label: t("dashboard.posts"), path: "/dashboard/posts" },
     { icon: MessageSquare, label: t("dashboard.replies"), path: "/dashboard/replies" },
     { icon: Key, label: t("dashboard.keywords"), path: "/dashboard/keywords" },
     { icon: Link2, label: isRTL ? "ربط الردود" : "Post Mappings", path: "/dashboard/post-mappings" },
     { icon: Inbox, label: t("dashboard.inbox"), path: "/dashboard/inbox" },
-    { icon: BarChart3, label: t("dashboard.analytics"), path: "/dashboard/analytics" },
     { icon: Star, label: isRTL ? "إدارة التقييمات" : "Testimonials", path: "/dashboard/admin-testimonials" },
     { icon: Settings, label: t("dashboard.settings"), path: "/dashboard/settings" },
   ];

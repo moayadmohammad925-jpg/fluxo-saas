@@ -13,13 +13,6 @@ import {
   type InsertMessage,
   type Analytics,
   type Settings,
-  type SalesRep,
-  type InsertSalesRep,
-  type Opportunity,
-  type InsertOpportunity,
-  type PipelineStage,
-  type InsertPipelineStage,
-  type SalesForecast,
   type PlatformConnection,
   type InsertPlatformConnection,
   type WebhookEvent,
@@ -39,9 +32,6 @@ import {
   keywords,
   conversations,
   messages,
-  salesReps,
-  opportunities,
-  pipelineStages,
   platformConnections,
   webhookEvents,
   twoFactorAuth,
@@ -92,30 +82,6 @@ export interface IStorage {
   getAnalytics(userId: string): Promise<Analytics>;
   getSettings(): Promise<Settings>;
   updateSettings(settings: Partial<Settings>): Promise<Settings>;
-
-  // Sales Rep methods
-  getSalesReps(): Promise<SalesRep[]>;
-  getSalesRep(id: string): Promise<SalesRep | undefined>;
-  createSalesRep(salesRep: InsertSalesRep): Promise<SalesRep>;
-  updateSalesRep(id: string, salesRep: Partial<InsertSalesRep>): Promise<SalesRep | undefined>;
-  deleteSalesRep(id: string): Promise<boolean>;
-
-  // Opportunity methods
-  getOpportunities(): Promise<Opportunity[]>;
-  getOpportunity(id: string): Promise<Opportunity | undefined>;
-  createOpportunity(opportunity: InsertOpportunity): Promise<Opportunity>;
-  updateOpportunity(id: string, opportunity: Partial<InsertOpportunity>): Promise<Opportunity | undefined>;
-  deleteOpportunity(id: string): Promise<boolean>;
-
-  // Pipeline Stage methods
-  getPipelineStages(): Promise<PipelineStage[]>;
-  getPipelineStage(id: string): Promise<PipelineStage | undefined>;
-  createPipelineStage(stage: InsertPipelineStage): Promise<PipelineStage>;
-  updatePipelineStage(id: string, stage: Partial<InsertPipelineStage>): Promise<PipelineStage | undefined>;
-  deletePipelineStage(id: string): Promise<boolean>;
-
-  // Forecast methods
-  getSalesForecast(): Promise<SalesForecast>;
 
   // Platform Connection methods
   getPlatformConnections(userId: string): Promise<PlatformConnection[]>;
@@ -377,158 +343,6 @@ export class DatabaseStorage implements IStorage {
   async updateSettings(settings: Partial<Settings>): Promise<Settings> {
     this.settings = { ...this.settings, ...settings };
     return this.settings;
-  }
-
-  // Sales Rep methods
-  async getSalesReps(): Promise<SalesRep[]> {
-    return db.select().from(salesReps).orderBy(asc(salesReps.name));
-  }
-
-  async getSalesRep(id: string): Promise<SalesRep | undefined> {
-    const result = await db.select().from(salesReps).where(eq(salesReps.id, id));
-    return result[0];
-  }
-
-  async createSalesRep(salesRep: InsertSalesRep): Promise<SalesRep> {
-    const result = await db.insert(salesReps).values(salesRep).returning();
-    return result[0];
-  }
-
-  async updateSalesRep(id: string, salesRep: Partial<InsertSalesRep>): Promise<SalesRep | undefined> {
-    const result = await db.update(salesReps).set(salesRep).where(eq(salesReps.id, id)).returning();
-    return result[0];
-  }
-
-  async deleteSalesRep(id: string): Promise<boolean> {
-    const result = await db.delete(salesReps).where(eq(salesReps.id, id)).returning();
-    return result.length > 0;
-  }
-
-  // Opportunity methods
-  async getOpportunities(): Promise<Opportunity[]> {
-    return db.select().from(opportunities).orderBy(desc(opportunities.createdAt));
-  }
-
-  async getOpportunity(id: string): Promise<Opportunity | undefined> {
-    const result = await db.select().from(opportunities).where(eq(opportunities.id, id));
-    return result[0];
-  }
-
-  async createOpportunity(opportunity: InsertOpportunity): Promise<Opportunity> {
-    const result = await db.insert(opportunities).values(opportunity).returning();
-    return result[0];
-  }
-
-  async updateOpportunity(id: string, opportunity: Partial<InsertOpportunity>): Promise<Opportunity | undefined> {
-    const updateData: Record<string, unknown> = { ...opportunity, updatedAt: new Date() };
-    
-    // If stage is being changed to closed_won or closed_lost, set closedAt
-    if (opportunity.stage === 'closed_won' || opportunity.stage === 'closed_lost') {
-      updateData.closedAt = new Date();
-    }
-    
-    const result = await db.update(opportunities).set(updateData).where(eq(opportunities.id, id)).returning();
-    return result[0];
-  }
-
-  async deleteOpportunity(id: string): Promise<boolean> {
-    const result = await db.delete(opportunities).where(eq(opportunities.id, id)).returning();
-    return result.length > 0;
-  }
-
-  // Pipeline Stage methods
-  async getPipelineStages(): Promise<PipelineStage[]> {
-    return db.select().from(pipelineStages).orderBy(asc(pipelineStages.order));
-  }
-
-  async getPipelineStage(id: string): Promise<PipelineStage | undefined> {
-    const result = await db.select().from(pipelineStages).where(eq(pipelineStages.id, id));
-    return result[0];
-  }
-
-  async createPipelineStage(stage: InsertPipelineStage): Promise<PipelineStage> {
-    const result = await db.insert(pipelineStages).values(stage).returning();
-    return result[0];
-  }
-
-  async updatePipelineStage(id: string, stage: Partial<InsertPipelineStage>): Promise<PipelineStage | undefined> {
-    const result = await db.update(pipelineStages).set(stage).where(eq(pipelineStages.id, id)).returning();
-    return result[0];
-  }
-
-  async deletePipelineStage(id: string): Promise<boolean> {
-    const result = await db.delete(pipelineStages).where(eq(pipelineStages.id, id)).returning();
-    return result.length > 0;
-  }
-
-  // Sales Forecast
-  async getSalesForecast(): Promise<SalesForecast> {
-    const allOpportunities = await this.getOpportunities();
-    
-    // Calculate totals
-    const totalPipelineValue = allOpportunities
-      .filter(o => o.stage !== 'closed_lost')
-      .reduce((sum, o) => sum + o.dealValue, 0);
-    
-    const weightedPipelineValue = allOpportunities
-      .filter(o => o.stage !== 'closed_lost' && o.stage !== 'closed_won')
-      .reduce((sum, o) => sum + (o.dealValue * (o.probability || 0) / 100), 0);
-    
-    const closedWonOpps = allOpportunities.filter(o => o.stage === 'closed_won');
-    const closedLostOpps = allOpportunities.filter(o => o.stage === 'closed_lost');
-    const totalClosed = closedWonOpps.length + closedLostOpps.length;
-    
-    const winRate = totalClosed > 0 ? Math.round((closedWonOpps.length / totalClosed) * 100) : 0;
-    const averageDealSize = closedWonOpps.length > 0 
-      ? Math.round(closedWonOpps.reduce((sum, o) => sum + o.dealValue, 0) / closedWonOpps.length) 
-      : 0;
-    
-    // Sales velocity (simplified: deals closed per month * avg deal size * win rate)
-    const salesVelocity = Math.round((closedWonOpps.length * averageDealSize * winRate) / 100);
-    
-    // Stage-based metrics
-    const stageValues: Record<string, { value: number; count: number }> = {};
-    const stages = ['lead', 'qualified', 'proposal', 'negotiation', 'closed_won', 'closed_lost'];
-    stages.forEach(stage => {
-      const stageOpps = allOpportunities.filter(o => o.stage === stage);
-      stageValues[stage] = {
-        value: stageOpps.reduce((sum, o) => sum + o.dealValue, 0),
-        count: stageOpps.length,
-      };
-    });
-    
-    // Conversion rates (simplified estimates)
-    const leadCount = stageValues['lead']?.count || 0;
-    const qualifiedCount = stageValues['qualified']?.count || 0;
-    const proposalCount = stageValues['proposal']?.count || 0;
-    const negotiationCount = stageValues['negotiation']?.count || 0;
-    
-    return {
-      totalPipelineValue,
-      weightedPipelineValue: Math.round(weightedPipelineValue),
-      averageDealSize,
-      winRate,
-      salesVelocity,
-      conversionRates: {
-        leadToQualified: leadCount > 0 ? Math.round((qualifiedCount / leadCount) * 100) : 0,
-        qualifiedToProposal: qualifiedCount > 0 ? Math.round((proposalCount / qualifiedCount) * 100) : 0,
-        proposalToNegotiation: proposalCount > 0 ? Math.round((negotiationCount / proposalCount) * 100) : 0,
-        negotiationToWon: negotiationCount > 0 ? Math.round((closedWonOpps.length / negotiationCount) * 100) : 0,
-      },
-      monthlyForecast: [
-        { month: "Jan", projected: Math.round(weightedPipelineValue * 0.15), actual: 0 },
-        { month: "Feb", projected: Math.round(weightedPipelineValue * 0.12), actual: 0 },
-        { month: "Mar", projected: Math.round(weightedPipelineValue * 0.18), actual: 0 },
-        { month: "Apr", projected: Math.round(weightedPipelineValue * 0.14), actual: 0 },
-        { month: "May", projected: Math.round(weightedPipelineValue * 0.16), actual: 0 },
-        { month: "Jun", projected: Math.round(weightedPipelineValue * 0.25), actual: 0 },
-      ],
-      pipelineByStage: stages.map(stage => ({
-        stage,
-        value: stageValues[stage]?.value || 0,
-        count: stageValues[stage]?.count || 0,
-      })),
-    };
   }
 
   // Platform Connection methods

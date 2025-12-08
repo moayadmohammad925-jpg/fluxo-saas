@@ -18,13 +18,7 @@ import Posts from "@/pages/posts";
 import Replies from "@/pages/replies";
 import Keywords from "@/pages/keywords";
 import Inbox from "@/pages/inbox";
-import Analytics from "@/pages/analytics";
 import Settings from "@/pages/settings";
-import SalesPipeline from "@/pages/sales-pipeline";
-import RevenueForecast from "@/pages/revenue-forecast";
-import ExecutiveDashboard from "@/pages/executive-dashboard";
-import SalesTeam from "@/pages/sales-team";
-import HistoricalTrends from "@/pages/historical-trends";
 import Onboarding from "@/pages/onboarding";
 import PostMappings from "@/pages/post-mappings";
 import AdminTestimonials from "@/pages/admin-testimonials";
@@ -126,52 +120,10 @@ function Router() {
           </DashboardLayout>
         </ProtectedRoute>
       </Route>
-      <Route path="/dashboard/analytics">
-        <ProtectedRoute>
-          <DashboardLayout>
-            <Analytics />
-          </DashboardLayout>
-        </ProtectedRoute>
-      </Route>
       <Route path="/dashboard/settings">
         <ProtectedRoute>
           <DashboardLayout>
             <Settings />
-          </DashboardLayout>
-        </ProtectedRoute>
-      </Route>
-      <Route path="/dashboard/sales-pipeline">
-        <ProtectedRoute>
-          <DashboardLayout>
-            <SalesPipeline />
-          </DashboardLayout>
-        </ProtectedRoute>
-      </Route>
-      <Route path="/dashboard/revenue-forecast">
-        <ProtectedRoute>
-          <DashboardLayout>
-            <RevenueForecast />
-          </DashboardLayout>
-        </ProtectedRoute>
-      </Route>
-      <Route path="/dashboard/executive">
-        <ProtectedRoute>
-          <DashboardLayout>
-            <ExecutiveDashboard />
-          </DashboardLayout>
-        </ProtectedRoute>
-      </Route>
-      <Route path="/dashboard/sales-team">
-        <ProtectedRoute>
-          <DashboardLayout>
-            <SalesTeam />
-          </DashboardLayout>
-        </ProtectedRoute>
-      </Route>
-      <Route path="/dashboard/historical-trends">
-        <ProtectedRoute>
-          <DashboardLayout>
-            <HistoricalTrends />
           </DashboardLayout>
         </ProtectedRoute>
       </Route>
