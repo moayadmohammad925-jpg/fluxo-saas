@@ -2,6 +2,7 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
+import { analyzeStorePatterns } from "./services/aiProcessor";
 import {
   insertPostSchema,
   insertReplySchema,
@@ -1175,6 +1176,60 @@ export async function registerRoutes(
       backupCodes,
       message: "New backup codes generated. Save them in a secure location.",
     });
+  }));
+
+  // Store Insights API - AI Analysis for store pattern detection
+  app.get("/api/store-insights", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const insights = await storage.getStoreInsights(userId);
+    res.json(insights || null);
+  }));
+
+  app.post("/api/store-insights/analyze", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    
+    // Get user's posts and conversations for analysis
+    const posts = await storage.getPosts(userId);
+    const conversations = await storage.getConversations(userId);
+    
+    // Run AI analysis
+    const analysis = await analyzeStorePatterns(userId, posts, conversations);
+    
+    // Check if insights exist
+    const existing = await storage.getStoreInsights(userId);
+    
+    if (existing) {
+      // Update existing
+      const updated = await storage.updateStoreInsights(userId, {
+        storeCategory: analysis.storeCategory,
+        storeCategoryAr: analysis.storeCategoryAr,
+        topQuestions: analysis.topQuestions,
+        topQuestionsAr: analysis.topQuestionsAr,
+        suggestedKeywords: analysis.suggestedKeywords,
+        suggestedKeywordsAr: analysis.suggestedKeywordsAr,
+        customerIntents: analysis.customerIntents,
+        suggestedReplies: analysis.suggestedReplies,
+        analysisStatus: 'completed',
+        lastAnalyzedAt: new Date(),
+      });
+      res.json(updated);
+    } else {
+      // Create new
+      const created = await storage.createStoreInsights({
+        userId,
+        storeCategory: analysis.storeCategory,
+        storeCategoryAr: analysis.storeCategoryAr,
+        topQuestions: analysis.topQuestions,
+        topQuestionsAr: analysis.topQuestionsAr,
+        suggestedKeywords: analysis.suggestedKeywords,
+        suggestedKeywordsAr: analysis.suggestedKeywordsAr,
+        customerIntents: analysis.customerIntents,
+        suggestedReplies: analysis.suggestedReplies,
+        analysisStatus: 'completed',
+        lastAnalyzedAt: new Date(),
+      });
+      res.status(201).json(created);
+    }
   }));
 
   return httpServer;

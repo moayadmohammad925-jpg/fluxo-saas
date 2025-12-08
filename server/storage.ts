@@ -27,6 +27,8 @@ import {
   type TwoFactorAuth,
   type InsertTwoFactorAuth,
   type TwoFactorSettings,
+  type StoreInsights,
+  type InsertStoreInsights,
   users,
   posts,
   replies,
@@ -39,6 +41,7 @@ import {
   platformConnections,
   webhookEvents,
   twoFactorAuth,
+  storeInsights,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and } from "drizzle-orm";
@@ -128,6 +131,11 @@ export interface IStorage {
   updateTwoFactorAuth(userId: string, twoFactor: Partial<InsertTwoFactorAuth>): Promise<TwoFactorAuth | undefined>;
   deleteTwoFactorAuth(userId: string): Promise<boolean>;
   getTwoFactorSettings(userId: string): Promise<TwoFactorSettings>;
+
+  // Store Insights methods (AI Analysis - Multi-tenant)
+  getStoreInsights(userId: string): Promise<StoreInsights | undefined>;
+  createStoreInsights(insights: InsertStoreInsights): Promise<StoreInsights>;
+  updateStoreInsights(userId: string, insights: Partial<Omit<InsertStoreInsights, 'userId'>>): Promise<StoreInsights | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -586,6 +594,24 @@ export class DatabaseStorage implements IStorage {
       hasBackupCodes: (twoFactorRecord.backupCodes?.length ?? 0) > 0,
       lastUsedAt: twoFactorRecord.lastUsedAt?.toISOString() ?? null,
     };
+  }
+
+  // Store Insights methods (AI Analysis - Multi-tenant)
+  async getStoreInsights(userId: string): Promise<StoreInsights | undefined> {
+    const result = await db.select().from(storeInsights).where(eq(storeInsights.userId, userId));
+    return result[0];
+  }
+
+  async createStoreInsights(insights: InsertStoreInsights): Promise<StoreInsights> {
+    const result = await db.insert(storeInsights).values(insights).returning();
+    return result[0];
+  }
+
+  async updateStoreInsights(userId: string, insights: Partial<Omit<InsertStoreInsights, 'userId'>>): Promise<StoreInsights | undefined> {
+    const { userId: _ignoredUserId, ...safeInsights } = insights as any;
+    const updateData = { ...safeInsights, updatedAt: new Date() };
+    const result = await db.update(storeInsights).set(updateData).where(eq(storeInsights.userId, userId)).returning();
+    return result[0];
   }
 }
 

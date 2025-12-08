@@ -137,10 +137,11 @@ function extractKeywords(text: string): string[] {
 }
 
 export async function findBestReply(
+  userId: string,
   analysis: TextAnalysisResult
 ): Promise<ReplyMatch | null> {
-  const replies = await storage.getReplies();
-  const keywords = await storage.getKeywords();
+  const replies = await storage.getReplies(userId);
+  const keywords = await storage.getKeywords(userId);
   
   if (replies.length === 0) {
     return null;
@@ -202,7 +203,7 @@ export async function findBestReply(
   return scoredReplies[0];
 }
 
-export async function processWebhookMessage(event: WebhookEvent): Promise<{
+export async function processWebhookMessage(userId: string, event: WebhookEvent): Promise<{
   success: boolean;
   analysis?: TextAnalysisResult;
   reply?: Reply;
@@ -218,7 +219,7 @@ export async function processWebhookMessage(event: WebhookEvent): Promise<{
     
     const analysis = await analyzeText(messageText);
     
-    const match = await findBestReply(analysis);
+    const match = await findBestReply(userId, analysis);
     
     if (match) {
       console.log(`Matched reply ${match.reply.id} with score ${match.score}, keywords: ${match.matchedKeywords.join(', ')}`);
@@ -291,4 +292,162 @@ export async function sendMetaReply(
     console.error("Error sending Meta reply:", error);
     return false;
   }
+}
+
+export interface StoreAnalysisResult {
+  storeCategory: string;
+  storeCategoryAr: string;
+  topQuestions: string[];
+  topQuestionsAr: string[];
+  suggestedKeywords: string[];
+  suggestedKeywordsAr: string[];
+  customerIntents: Array<{
+    intent: string;
+    percentage: number;
+  }>;
+  suggestedReplies: Array<{
+    trigger: string;
+    replyEn: string;
+    replyAr: string;
+  }>;
+}
+
+export async function analyzeStorePatterns(
+  userId: string,
+  posts: Array<{ content: string; productType?: string | null }>,
+  conversations: Array<{ lastMessage?: string | null; language?: string | null }>
+): Promise<StoreAnalysisResult> {
+  const openaiKey = process.env.OPENAI_API_KEY;
+  
+  const postContents = posts.map(p => p.content).slice(0, 20).join('\n---\n');
+  const customerMessages = conversations
+    .filter(c => c.lastMessage)
+    .map(c => c.lastMessage)
+    .slice(0, 30)
+    .join('\n');
+  
+  if (!openaiKey || (!postContents && !customerMessages)) {
+    return getDefaultStoreAnalysis();
+  }
+  
+  try {
+    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${openaiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "gpt-4o-mini",
+        messages: [
+          {
+            role: "system",
+            content: `You are an AI assistant analyzing a social commerce store. Based on the store's posts and customer messages, identify:
+1. Store category (e.g., "Fashion & Clothing", "Electronics", "Food & Beverages", "Beauty & Cosmetics")
+2. Arabic translation of the store category
+3. Top 5 customer questions/inquiries patterns
+4. Arabic translations of top questions
+5. Suggested keywords for auto-reply matching (max 10)
+6. Arabic keywords
+7. Customer intent breakdown (percentages for: purchase, inquiry, complaint, feedback)
+8. 3-5 suggested auto-reply templates with triggers
+
+Respond ONLY with valid JSON in this exact format:
+{
+  "storeCategory": "string",
+  "storeCategoryAr": "string",
+  "topQuestions": ["string"],
+  "topQuestionsAr": ["string"],
+  "suggestedKeywords": ["string"],
+  "suggestedKeywordsAr": ["string"],
+  "customerIntents": [{"intent": "string", "percentage": number}],
+  "suggestedReplies": [{"trigger": "string", "replyEn": "string", "replyAr": "string"}]
+}`
+          },
+          {
+            role: "user",
+            content: `Store Posts:\n${postContents || 'No posts available'}\n\nCustomer Messages:\n${customerMessages || 'No messages available'}`
+          }
+        ],
+        temperature: 0.4,
+        max_tokens: 1500,
+      }),
+    });
+    
+    const data = await response.json() as {
+      choices?: Array<{ message?: { content?: string } }>;
+      error?: { message: string };
+    };
+    
+    if (data.error) {
+      console.error("OpenAI API error in store analysis:", data.error.message);
+      return getDefaultStoreAnalysis();
+    }
+    
+    const content = data.choices?.[0]?.message?.content;
+    if (!content) {
+      return getDefaultStoreAnalysis();
+    }
+    
+    const result = JSON.parse(content) as StoreAnalysisResult;
+    return {
+      storeCategory: result.storeCategory || "General Store",
+      storeCategoryAr: result.storeCategoryAr || "متجر عام",
+      topQuestions: result.topQuestions || [],
+      topQuestionsAr: result.topQuestionsAr || [],
+      suggestedKeywords: result.suggestedKeywords || [],
+      suggestedKeywordsAr: result.suggestedKeywordsAr || [],
+      customerIntents: result.customerIntents || [],
+      suggestedReplies: result.suggestedReplies || [],
+    };
+  } catch (error) {
+    console.error("Store analysis failed:", error);
+    return getDefaultStoreAnalysis();
+  }
+}
+
+function getDefaultStoreAnalysis(): StoreAnalysisResult {
+  return {
+    storeCategory: "General Store",
+    storeCategoryAr: "متجر عام",
+    topQuestions: [
+      "What is the price?",
+      "Is this available?",
+      "How long is delivery?",
+      "Do you ship internationally?",
+      "What are the payment methods?"
+    ],
+    topQuestionsAr: [
+      "كم السعر؟",
+      "هل هذا متوفر؟",
+      "كم مدة التوصيل؟",
+      "هل تشحنون دولياً؟",
+      "ما هي طرق الدفع؟"
+    ],
+    suggestedKeywords: ["price", "available", "delivery", "shipping", "payment", "order", "buy", "size", "color", "stock"],
+    suggestedKeywordsAr: ["سعر", "متوفر", "توصيل", "شحن", "دفع", "طلب", "شراء", "مقاس", "لون", "مخزون"],
+    customerIntents: [
+      { intent: "inquiry", percentage: 50 },
+      { intent: "purchase", percentage: 30 },
+      { intent: "complaint", percentage: 10 },
+      { intent: "feedback", percentage: 10 },
+    ],
+    suggestedReplies: [
+      {
+        trigger: "price",
+        replyEn: "Thank you for your interest! The price for this item is shown in the post. Would you like to place an order?",
+        replyAr: "شكراً لاهتمامك! السعر موضح في المنشور. هل تريد الطلب؟"
+      },
+      {
+        trigger: "available",
+        replyEn: "Yes, this item is currently available! Would you like to order?",
+        replyAr: "نعم، هذا المنتج متوفر حالياً! هل تريد الطلب؟"
+      },
+      {
+        trigger: "delivery",
+        replyEn: "We offer delivery within 2-3 business days. Where would you like us to ship?",
+        replyAr: "نوفر التوصيل خلال 2-3 أيام عمل. أين تريد أن نشحن؟"
+      }
+    ],
+  };
 }
