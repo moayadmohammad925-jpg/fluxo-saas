@@ -30,12 +30,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [hasCompletedSetup, setHasCompletedSetup] = useState(false);
 
-  const checkSetupStatus = async (userId: string) => {
+  const checkSetupStatus = async () => {
     try {
       const response = await fetch('/api/auth/setup-status', {
-        headers: {
-          'Authorization': `Bearer ${session?.access_token}`,
-        },
+        credentials: 'include',
       });
       if (response.ok) {
         const data = await response.json();
@@ -48,6 +46,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return false;
   };
 
+  const checkReplitAuth = async () => {
+    try {
+      const response = await fetch('/api/auth/user', {
+        credentials: 'include',
+      });
+      if (response.ok) {
+        const userData = await response.json();
+        const setupCompleted = await checkSetupStatus();
+        
+        setUser({
+          id: userData.id,
+          email: userData.email,
+          firstName: userData.firstName,
+          lastName: userData.lastName,
+          profileImageUrl: userData.profileImageUrl,
+          hasCompletedSetup: setupCompleted,
+        });
+        setHasCompletedSetup(setupCompleted);
+        return true;
+      }
+    } catch (error) {
+      console.error('Replit auth check failed:', error);
+    }
+    return false;
+  };
+
   const syncUserToBackend = async (supabaseUser: User, accessToken: string) => {
     try {
       const response = await fetch('/api/auth/sync', {
@@ -56,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${accessToken}`,
         },
+        credentials: 'include',
         body: JSON.stringify({
           id: supabaseUser.id,
           email: supabaseUser.email,
@@ -76,31 +101,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    // If Supabase is not configured, skip auth initialization
-    if (!isSupabaseConfigured() || !supabase) {
-      setIsLoading(false);
-      return;
-    }
-
     const initAuth = async () => {
       try {
-        const { data: { session: currentSession } } = await supabase!.auth.getSession();
-        
-        if (currentSession?.user) {
-          setSession(currentSession);
+        const replitAuthSuccess = await checkReplitAuth();
+        if (replitAuthSuccess) {
+          setIsLoading(false);
+          return;
+        }
+
+        if (isSupabaseConfigured() && supabase) {
+          const { data: { session: currentSession } } = await supabase.auth.getSession();
           
-          const syncedUser = await syncUserToBackend(currentSession.user, currentSession.access_token);
-          const setupCompleted = await checkSetupStatus(currentSession.user.id);
-          
-          setUser({
-            id: currentSession.user.id,
-            email: currentSession.user.email,
-            firstName: syncedUser?.firstName || currentSession.user.user_metadata?.full_name?.split(' ')[0] || null,
-            lastName: syncedUser?.lastName || currentSession.user.user_metadata?.full_name?.split(' ').slice(1).join(' ') || null,
-            profileImageUrl: syncedUser?.profileImageUrl || currentSession.user.user_metadata?.avatar_url || null,
-            hasCompletedSetup: setupCompleted,
-          });
-          setHasCompletedSetup(setupCompleted);
+          if (currentSession?.user) {
+            setSession(currentSession);
+            
+            const syncedUser = await syncUserToBackend(currentSession.user, currentSession.access_token);
+            const setupCompleted = await checkSetupStatus();
+            
+            setUser({
+              id: currentSession.user.id,
+              email: currentSession.user.email,
+              firstName: syncedUser?.firstName || currentSession.user.user_metadata?.full_name?.split(' ')[0] || null,
+              lastName: syncedUser?.lastName || currentSession.user.user_metadata?.full_name?.split(' ').slice(1).join(' ') || null,
+              profileImageUrl: syncedUser?.profileImageUrl || currentSession.user.user_metadata?.avatar_url || null,
+              hasCompletedSetup: setupCompleted,
+            });
+            setHasCompletedSetup(setupCompleted);
+          }
         }
       } catch (error) {
         console.error('Auth initialization error:', error);
@@ -111,33 +138,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     initAuth();
 
-    const { data: { subscription } } = supabase!.auth.onAuthStateChange(async (event, newSession) => {
-      if (event === 'SIGNED_IN' && newSession?.user) {
-        setSession(newSession);
-        
-        const syncedUser = await syncUserToBackend(newSession.user, newSession.access_token);
-        const setupCompleted = await checkSetupStatus(newSession.user.id);
-        
-        setUser({
-          id: newSession.user.id,
-          email: newSession.user.email,
-          firstName: syncedUser?.firstName || newSession.user.user_metadata?.full_name?.split(' ')[0] || null,
-          lastName: syncedUser?.lastName || newSession.user.user_metadata?.full_name?.split(' ').slice(1).join(' ') || null,
-          profileImageUrl: syncedUser?.profileImageUrl || newSession.user.user_metadata?.avatar_url || null,
-          hasCompletedSetup: setupCompleted,
-        });
-        setHasCompletedSetup(setupCompleted);
-      } else if (event === 'SIGNED_OUT') {
-        setUser(null);
-        setSession(null);
-        setHasCompletedSetup(false);
-      }
-      setIsLoading(false);
-    });
+    if (isSupabaseConfigured() && supabase) {
+      const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, newSession) => {
+        if (event === 'SIGNED_IN' && newSession?.user) {
+          setSession(newSession);
+          
+          const syncedUser = await syncUserToBackend(newSession.user, newSession.access_token);
+          const setupCompleted = await checkSetupStatus();
+          
+          setUser({
+            id: newSession.user.id,
+            email: newSession.user.email,
+            firstName: syncedUser?.firstName || newSession.user.user_metadata?.full_name?.split(' ')[0] || null,
+            lastName: syncedUser?.lastName || newSession.user.user_metadata?.full_name?.split(' ').slice(1).join(' ') || null,
+            profileImageUrl: syncedUser?.profileImageUrl || newSession.user.user_metadata?.avatar_url || null,
+            hasCompletedSetup: setupCompleted,
+          });
+          setHasCompletedSetup(setupCompleted);
+        } else if (event === 'SIGNED_OUT') {
+          setUser(null);
+          setSession(null);
+          setHasCompletedSetup(false);
+        }
+        setIsLoading(false);
+      });
 
-    return () => {
-      subscription.unsubscribe();
-    };
+      return () => {
+        subscription.unsubscribe();
+      };
+    }
   }, []);
 
   const handleSignInWithGoogle = async () => {
@@ -154,9 +183,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (isSupabaseConfigured()) {
         await supabaseSignOut();
       }
-      setUser(null);
-      setSession(null);
-      setHasCompletedSetup(false);
+      window.location.href = '/api/logout';
     } catch (error) {
       console.error('Sign out error:', error);
       throw error;
@@ -165,7 +192,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshSetupStatus = async () => {
     if (user?.id) {
-      const status = await checkSetupStatus(user.id);
+      const status = await checkSetupStatus();
       setHasCompletedSetup(status);
       setUser(prev => prev ? { ...prev, hasCompletedSetup: status } : null);
     }
