@@ -5,14 +5,19 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
 import { LanguageProvider } from "@/lib/language-context";
+import { AuthProvider } from "@/contexts/AuthContext";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { AppSidebar } from "@/components/app-sidebar";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useAuth } from "@/hooks/useAuth";
+import { useAuth as useSupabaseAuth } from "@/contexts/AuthContext";
 import { Loader2 } from "lucide-react";
 import NotFound from "@/pages/not-found";
 import LandingPage from "@/pages/landing";
+import Login from "@/pages/login";
+import AuthCallback from "@/pages/auth-callback";
+import ApiKeysSetup from "@/pages/api-keys-setup";
 import Dashboard from "@/pages/dashboard";
 import Posts from "@/pages/posts";
 import Replies from "@/pages/replies";
@@ -73,6 +78,9 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={LandingPage} />
+      <Route path="/login" component={Login} />
+      <Route path="/auth/callback" component={AuthCallback} />
+      <Route path="/setup/api-keys" component={ApiKeysSetup} />
       <Route path="/onboarding">
         <ProtectedRoute>
           <Onboarding />
@@ -144,12 +152,14 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <LanguageProvider>
-          <TooltipProvider>
-            <ErrorBoundary>
-              <Toaster />
-              <Router />
-            </ErrorBoundary>
-          </TooltipProvider>
+          <AuthProvider>
+            <TooltipProvider>
+              <ErrorBoundary>
+                <Toaster />
+                <Router />
+              </ErrorBoundary>
+            </TooltipProvider>
+          </AuthProvider>
         </LanguageProvider>
       </ThemeProvider>
     </QueryClientProvider>

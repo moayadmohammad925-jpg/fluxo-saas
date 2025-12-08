@@ -571,6 +571,28 @@ export class DatabaseStorage implements IStorage {
     }).where(eq(testimonials.id, id)).returning();
     return result[0];
   }
+
+  // API Credentials methods - Multi-tenant
+  async getApiCredentials(userId: string): Promise<ApiCredentials | undefined> {
+    const result = await db.select().from(apiCredentials).where(eq(apiCredentials.userId, userId));
+    return result[0];
+  }
+
+  async createApiCredentials(credentials: InsertApiCredentials): Promise<ApiCredentials> {
+    const result = await db.insert(apiCredentials).values(credentials).returning();
+    return result[0];
+  }
+
+  async updateApiCredentials(userId: string, credentials: Partial<InsertApiCredentials>): Promise<ApiCredentials | undefined> {
+    const updateData = { ...credentials, updatedAt: new Date() };
+    const result = await db.update(apiCredentials).set(updateData).where(eq(apiCredentials.userId, userId)).returning();
+    return result[0];
+  }
+
+  async deleteApiCredentials(userId: string): Promise<boolean> {
+    const result = await db.delete(apiCredentials).where(eq(apiCredentials.userId, userId)).returning();
+    return result.length > 0;
+  }
 }
 
 export const storage = new DatabaseStorage();

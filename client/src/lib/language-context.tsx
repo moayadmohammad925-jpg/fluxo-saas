@@ -527,6 +527,108 @@ const translations: Record<string, Record<Language, string>> = {
     en: "Failed to submit feedback",
     ar: "فشل في إرسال التقييم"
   },
+  // Login page
+  "login.title": {
+    en: "Welcome to FLUXO",
+    ar: "مرحباً بك في FLUXO"
+  },
+  "login.subtitle": {
+    en: "AI-Powered Social Commerce Automation",
+    ar: "أتمتة التجارة الاجتماعية بالذكاء الاصطناعي"
+  },
+  "login.signInGoogle": {
+    en: "Sign in with Google",
+    ar: "تسجيل الدخول باستخدام جوجل"
+  },
+  "login.redirecting": {
+    en: "Redirecting...",
+    ar: "جارٍ التحويل..."
+  },
+  "login.authenticating": {
+    en: "Authenticating...",
+    ar: "جارٍ المصادقة..."
+  },
+  "login.secureAuth": {
+    en: "Secure authentication powered by Supabase",
+    ar: "مصادقة آمنة مدعومة من Supabase"
+  },
+  // API Keys Setup
+  "setup.title": {
+    en: "Configure Your API Keys",
+    ar: "إعداد مفاتيح API"
+  },
+  "setup.subtitle": {
+    en: "Connect your services to unlock the full power of FLUXO",
+    ar: "اربط خدماتك لفتح القوة الكاملة لـ FLUXO"
+  },
+  "setup.openai": {
+    en: "OpenAI API Key",
+    ar: "مفتاح OpenAI API"
+  },
+  "setup.openaiDesc": {
+    en: "For AI-powered reply generation",
+    ar: "لتوليد الردود بالذكاء الاصطناعي"
+  },
+  "setup.gemini": {
+    en: "Google Gemini API Key",
+    ar: "مفتاح Google Gemini API"
+  },
+  "setup.geminiDesc": {
+    en: "Alternative AI provider",
+    ar: "مزود ذكاء اصطناعي بديل"
+  },
+  "setup.meta": {
+    en: "Meta App ID",
+    ar: "معرف تطبيق Meta"
+  },
+  "setup.metaDesc": {
+    en: "For Facebook/Instagram integration",
+    ar: "لتكامل فيسبوك/إنستغرام"
+  },
+  "setup.metaSecret": {
+    en: "Meta App Secret",
+    ar: "سر تطبيق Meta"
+  },
+  "setup.webhook": {
+    en: "Webhook Secret",
+    ar: "سر Webhook"
+  },
+  "setup.webhookDesc": {
+    en: "For secure webhook verification",
+    ar: "للتحقق الآمن من Webhook"
+  },
+  "setup.demoMode": {
+    en: "Enable Demo Mode",
+    ar: "تفعيل وضع العرض التجريبي"
+  },
+  "setup.demoModeDesc": {
+    en: "Use mock data without real API connections",
+    ar: "استخدم بيانات تجريبية بدون اتصالات API حقيقية"
+  },
+  "setup.save": {
+    en: "Save & Continue",
+    ar: "حفظ ومتابعة"
+  },
+  "setup.skip": {
+    en: "Skip for Now",
+    ar: "تخطي الآن"
+  },
+  "setup.success": {
+    en: "API keys saved successfully!",
+    ar: "تم حفظ مفاتيح API بنجاح!"
+  },
+  "setup.error": {
+    en: "Failed to save API keys",
+    ar: "فشل في حفظ مفاتيح API"
+  },
+  "setup.supabaseUrl": {
+    en: "Supabase URL",
+    ar: "رابط Supabase"
+  },
+  "setup.supabaseKey": {
+    en: "Supabase Anon Key",
+    ar: "مفتاح Supabase العام"
+  },
 };
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);

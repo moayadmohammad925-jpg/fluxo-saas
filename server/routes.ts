@@ -14,6 +14,7 @@ import {
   insertWebhookEventSchema,
   insertPostReplyMappingSchema,
   insertTestimonialSchema,
+  insertApiCredentialsSchema,
 } from "@shared/schema";
 
 const asyncHandler = (fn: (req: Request, res: Response, next: NextFunction) => Promise<any>) => 
@@ -1050,6 +1051,105 @@ export async function registerRoutes(
       return res.status(404).json({ message: "Testimonial not found" });
     }
     res.status(204).send();
+  }));
+
+  // API Credentials routes - For Supabase Auth users
+  // Check if user has completed API keys setup
+  app.get("/api/auth/setup-status", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const credentials = await storage.getApiCredentials(userId);
+    
+    res.json({
+      hasCompletedSetup: !!credentials,
+      hasApiKeys: credentials ? !!(credentials.openaiApiKey || credentials.geminiApiKey) : false,
+      setupSkipped: credentials?.setupSkipped ?? false,
+    });
+  }));
+
+  // Get API credentials (without exposing full keys)
+  app.get("/api/setup/api-keys", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const credentials = await storage.getApiCredentials(userId);
+    
+    if (!credentials) {
+      return res.json({
+        hasOpenAI: false,
+        hasGemini: false,
+        hasMeta: false,
+        setupSkipped: false,
+      });
+    }
+    
+    res.json({
+      hasOpenAI: !!credentials.openaiApiKey,
+      hasGemini: !!credentials.geminiApiKey,
+      hasMeta: !!credentials.metaAppId,
+      setupSkipped: credentials.setupSkipped,
+      // Return masked keys for display
+      openaiKeyMasked: credentials.openaiApiKey ? `sk-...${credentials.openaiApiKey.slice(-4)}` : null,
+      geminiKeyMasked: credentials.geminiApiKey ? `...${credentials.geminiApiKey.slice(-4)}` : null,
+      metaAppId: credentials.metaAppId,
+    });
+  }));
+
+  // Save API keys
+  app.post("/api/setup/api-keys", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const { openaiApiKey, geminiApiKey, metaAppId, metaAppSecret } = req.body;
+    
+    // Get existing credentials
+    const existing = await storage.getApiCredentials(userId);
+    
+    const credentialData = {
+      userId,
+      openaiApiKey: openaiApiKey || existing?.openaiApiKey || null,
+      geminiApiKey: geminiApiKey || existing?.geminiApiKey || null,
+      metaAppId: metaAppId || existing?.metaAppId || null,
+      metaAppSecret: metaAppSecret || existing?.metaAppSecret || null,
+      setupSkipped: false,
+    };
+    
+    let credentials;
+    if (existing) {
+      credentials = await storage.updateApiCredentials(userId, credentialData);
+    } else {
+      const result = insertApiCredentialsSchema.safeParse(credentialData);
+      if (!result.success) {
+        return res.status(400).json({ message: "Invalid data", errors: result.error.errors });
+      }
+      credentials = await storage.createApiCredentials(result.data);
+    }
+    
+    res.json({
+      success: true,
+      hasOpenAI: !!credentials?.openaiApiKey,
+      hasGemini: !!credentials?.geminiApiKey,
+      hasMeta: !!credentials?.metaAppId,
+    });
+  }));
+
+  // Skip API keys setup
+  app.post("/api/setup/skip", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const existing = await storage.getApiCredentials(userId);
+    
+    if (existing) {
+      await storage.updateApiCredentials(userId, { setupSkipped: true });
+    } else {
+      await storage.createApiCredentials({
+        userId,
+        setupSkipped: true,
+      });
+    }
+    
+    res.json({ success: true });
+  }));
+
+  // Delete API credentials
+  app.delete("/api/setup/api-keys", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const deleted = await storage.deleteApiCredentials(userId);
+    res.json({ success: deleted });
   }));
 
   return httpServer;
