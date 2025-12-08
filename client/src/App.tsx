@@ -20,6 +20,7 @@ import Replies from "@/pages/replies";
 import Keywords from "@/pages/keywords";
 import Inbox from "@/pages/inbox";
 import Settings from "@/pages/settings";
+import SettingsApiKeys from "@/pages/settings-api-keys";
 import PostMappings from "@/pages/post-mappings";
 import AdminTestimonials from "@/pages/admin-testimonials";
 
@@ -157,6 +158,13 @@ function Router() {
         <ProtectedRoute>
           <DashboardLayout>
             <Settings />
+          </DashboardLayout>
+        </ProtectedRoute>
+      </Route>
+      <Route path="/dashboard/settings/api-keys">
+        <ProtectedRoute>
+          <DashboardLayout>
+            <SettingsApiKeys />
           </DashboardLayout>
         </ProtectedRoute>
       </Route>
