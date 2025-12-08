@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { supabase, signInWithGoogle, signOut as supabaseSignOut } from '@/lib/supabase';
+import { supabase, signInWithGoogle, signOut as supabaseSignOut, isSupabaseConfigured } from '@/lib/supabase';
 import type { User, Session } from '@supabase/supabase-js';
 
 interface AuthUser {
@@ -76,6 +76,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
+    // If Supabase is not configured, skip auth initialization
+    if (!isSupabaseConfigured() || !supabase) {
+      setIsLoading(false);
+      return;
+    }
+
     const initAuth = async () => {
       try {
         const { data: { session: currentSession } } = await supabase.auth.getSession();
@@ -145,7 +151,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const handleSignOut = async () => {
     try {
-      await supabaseSignOut();
+      if (isSupabaseConfigured()) {
+        await supabaseSignOut();
+      }
       setUser(null);
       setSession(null);
       setHasCompletedSetup(false);
