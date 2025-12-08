@@ -1,4 +1,4 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, Redirect } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -9,6 +9,8 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { AppSidebar } from "@/components/app-sidebar";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { useAuth } from "@/hooks/useAuth";
+import { Loader2 } from "lucide-react";
 import NotFound from "@/pages/not-found";
 import LandingPage from "@/pages/landing";
 import Dashboard from "@/pages/dashboard";
@@ -24,6 +26,28 @@ import ExecutiveDashboard from "@/pages/executive-dashboard";
 import SalesTeam from "@/pages/sales-team";
 import HistoricalTrends from "@/pages/historical-trends";
 import Onboarding from "@/pages/onboarding";
+
+function LoadingScreen() {
+  return (
+    <div className="flex items-center justify-center h-screen w-full">
+      <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+    </div>
+  );
+}
+
+function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return <LoadingScreen />;
+  }
+
+  if (!isAuthenticated) {
+    return <Redirect to="/" />;
+  }
+
+  return <>{children}</>;
+}
 
 function DashboardLayout({ children }: { children: React.ReactNode }) {
   const style = {
@@ -53,66 +77,94 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={LandingPage} />
-      <Route path="/onboarding" component={Onboarding} />
+      <Route path="/onboarding">
+        <ProtectedRoute>
+          <Onboarding />
+        </ProtectedRoute>
+      </Route>
       <Route path="/dashboard">
-        <DashboardLayout>
-          <Dashboard />
-        </DashboardLayout>
+        <ProtectedRoute>
+          <DashboardLayout>
+            <Dashboard />
+          </DashboardLayout>
+        </ProtectedRoute>
       </Route>
       <Route path="/dashboard/posts">
-        <DashboardLayout>
-          <Posts />
-        </DashboardLayout>
+        <ProtectedRoute>
+          <DashboardLayout>
+            <Posts />
+          </DashboardLayout>
+        </ProtectedRoute>
       </Route>
       <Route path="/dashboard/replies">
-        <DashboardLayout>
-          <Replies />
-        </DashboardLayout>
+        <ProtectedRoute>
+          <DashboardLayout>
+            <Replies />
+          </DashboardLayout>
+        </ProtectedRoute>
       </Route>
       <Route path="/dashboard/keywords">
-        <DashboardLayout>
-          <Keywords />
-        </DashboardLayout>
+        <ProtectedRoute>
+          <DashboardLayout>
+            <Keywords />
+          </DashboardLayout>
+        </ProtectedRoute>
       </Route>
       <Route path="/dashboard/inbox">
-        <DashboardLayout>
-          <Inbox />
-        </DashboardLayout>
+        <ProtectedRoute>
+          <DashboardLayout>
+            <Inbox />
+          </DashboardLayout>
+        </ProtectedRoute>
       </Route>
       <Route path="/dashboard/analytics">
-        <DashboardLayout>
-          <Analytics />
-        </DashboardLayout>
+        <ProtectedRoute>
+          <DashboardLayout>
+            <Analytics />
+          </DashboardLayout>
+        </ProtectedRoute>
       </Route>
       <Route path="/dashboard/settings">
-        <DashboardLayout>
-          <Settings />
-        </DashboardLayout>
+        <ProtectedRoute>
+          <DashboardLayout>
+            <Settings />
+          </DashboardLayout>
+        </ProtectedRoute>
       </Route>
       <Route path="/dashboard/sales-pipeline">
-        <DashboardLayout>
-          <SalesPipeline />
-        </DashboardLayout>
+        <ProtectedRoute>
+          <DashboardLayout>
+            <SalesPipeline />
+          </DashboardLayout>
+        </ProtectedRoute>
       </Route>
       <Route path="/dashboard/revenue-forecast">
-        <DashboardLayout>
-          <RevenueForecast />
-        </DashboardLayout>
+        <ProtectedRoute>
+          <DashboardLayout>
+            <RevenueForecast />
+          </DashboardLayout>
+        </ProtectedRoute>
       </Route>
       <Route path="/dashboard/executive">
-        <DashboardLayout>
-          <ExecutiveDashboard />
-        </DashboardLayout>
+        <ProtectedRoute>
+          <DashboardLayout>
+            <ExecutiveDashboard />
+          </DashboardLayout>
+        </ProtectedRoute>
       </Route>
       <Route path="/dashboard/sales-team">
-        <DashboardLayout>
-          <SalesTeam />
-        </DashboardLayout>
+        <ProtectedRoute>
+          <DashboardLayout>
+            <SalesTeam />
+          </DashboardLayout>
+        </ProtectedRoute>
       </Route>
       <Route path="/dashboard/historical-trends">
-        <DashboardLayout>
-          <HistoricalTrends />
-        </DashboardLayout>
+        <ProtectedRoute>
+          <DashboardLayout>
+            <HistoricalTrends />
+          </DashboardLayout>
+        </ProtectedRoute>
       </Route>
       <Route component={NotFound} />
     </Switch>

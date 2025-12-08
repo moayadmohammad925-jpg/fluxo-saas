@@ -4,7 +4,8 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Link } from "wouter";
+import { Link, Redirect } from "wouter";
+import { useAuth } from "@/hooks/useAuth";
 import { 
   MessageSquare, 
   Bot, 
@@ -18,12 +19,26 @@ import {
   Star,
   Users,
   TrendingUp,
-  Shield
+  Shield,
+  Loader2
 } from "lucide-react";
 import { SiFacebook, SiInstagram, SiMessenger } from "react-icons/si";
 
 export default function LandingPage() {
   const { t, isRTL } = useLanguage();
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-screen w-full">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (isAuthenticated) {
+    return <Redirect to="/dashboard" />;
+  }
 
   return (
     <div className={`min-h-screen bg-background ${isRTL ? "font-arabic" : ""}`}>
@@ -55,16 +70,16 @@ export default function LandingPage() {
             <div className="flex items-center gap-2 flex-wrap">
               <LanguagePill />
               <ThemeToggle />
-              <Link href="/dashboard">
+              <a href="/api/login">
                 <Button variant="outline" size="sm" data-testid="link-login">
                   {t("nav.login")}
                 </Button>
-              </Link>
-              <Link href="/dashboard">
+              </a>
+              <a href="/api/login">
                 <Button size="sm" data-testid="link-signup">
                   {t("nav.signup")}
                 </Button>
-              </Link>
+              </a>
             </div>
           </div>
         </div>
@@ -106,12 +121,12 @@ export default function LandingPage() {
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-12">
-            <Link href="/dashboard">
+            <a href="/api/login">
               <Button size="lg" className="gap-2 text-lg px-8" data-testid="button-get-started">
                 {t("hero.cta")}
                 <ArrowRight className="w-5 h-5" />
               </Button>
-            </Link>
+            </a>
             <Button variant="outline" size="lg" className="gap-2 text-lg px-8" data-testid="button-watch-demo">
               <Play className="w-5 h-5" />
               {t("hero.demo")}
@@ -475,12 +490,12 @@ export default function LandingPage() {
             <p className="text-lg text-muted-foreground mb-8 max-w-xl mx-auto">
               {t("cta.subtitle")}
             </p>
-            <Link href="/dashboard">
+            <a href="/api/login">
               <Button size="lg" className="gap-2 text-lg px-8" data-testid="button-cta-trial">
                 {t("cta.button")}
                 <ArrowRight className="w-5 h-5" />
               </Button>
-            </Link>
+            </a>
           </Card>
         </div>
       </section>
