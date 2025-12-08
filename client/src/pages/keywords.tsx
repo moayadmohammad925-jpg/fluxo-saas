@@ -39,6 +39,7 @@ export default function KeywordsPage() {
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editingKeyword, setEditingKeyword] = useState<Keyword | null>(null);
   const [newKeywordAr, setNewKeywordAr] = useState("");
   const [newKeywordEn, setNewKeywordEn] = useState("");
   const [newCategory, setNewCategory] = useState("");
@@ -67,6 +68,30 @@ export default function KeywordsPage() {
       toast({
         title: isRTL ? "خطأ" : "Error",
         description: isRTL ? "فشل في إضافة الكلمة المفتاحية" : "Failed to add keyword",
+        variant: "destructive",
+      });
+    }
+  });
+
+  const updateKeyword = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<InsertKeyword> }) => {
+      const res = await apiRequest('PATCH', `/api/keywords/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/keywords'] });
+      setIsDialogOpen(false);
+      setEditingKeyword(null);
+      resetForm();
+      toast({
+        title: isRTL ? "تم بنجاح" : "Success",
+        description: isRTL ? "تم تحديث الكلمة المفتاحية" : "Keyword updated successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: isRTL ? "خطأ" : "Error",
+        description: isRTL ? "فشل في تحديث الكلمة المفتاحية" : "Failed to update keyword",
         variant: "destructive",
       });
     }
@@ -108,6 +133,22 @@ export default function KeywordsPage() {
     setNewCategory("");
     setNewIntent("");
     setNewPriority("");
+    setEditingKeyword(null);
+  };
+
+  const openEditDialog = (keyword: Keyword) => {
+    setEditingKeyword(keyword);
+    setNewKeywordAr(keyword.keywordAr || "");
+    setNewKeywordEn(keyword.keywordEn || "");
+    setNewCategory(keyword.category);
+    setNewIntent(keyword.intent);
+    setNewPriority(String(keyword.priority || 1));
+    setIsDialogOpen(true);
+  };
+
+  const openNewDialog = () => {
+    resetForm();
+    setIsDialogOpen(true);
   };
 
   const getCategoryIcon = (category: string) => {
@@ -157,14 +198,19 @@ export default function KeywordsPage() {
       });
       return;
     }
-    createKeyword.mutate({
+    const keywordData = {
       keywordAr: newKeywordAr || null,
       keywordEn: newKeywordEn || null,
       category: newCategory,
       intent: newIntent,
       priority: parseInt(newPriority) || 1,
       isActive: true,
-    });
+    };
+    if (editingKeyword) {
+      updateKeyword.mutate({ id: editingKeyword.id, data: keywordData });
+    } else {
+      createKeyword.mutate(keywordData);
+    }
   };
 
   if (error) {
@@ -191,16 +237,16 @@ export default function KeywordsPage() {
           </p>
         </div>
         
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <Dialog open={isDialogOpen} onOpenChange={(open) => { if (!open) resetForm(); setIsDialogOpen(open); }}>
           <DialogTrigger asChild>
-            <Button className="gap-2" data-testid="button-add-keyword">
+            <Button className="gap-2" onClick={openNewDialog} data-testid="button-add-keyword">
               <Plus className="w-4 h-4" />
               {t("keywords.addNew")}
             </Button>
           </DialogTrigger>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle>{t("keywords.addNew")}</DialogTitle>
+              <DialogTitle>{editingKeyword ? (isRTL ? "تعديل الكلمة المفتاحية" : "Edit Keyword") : t("keywords.addNew")}</DialogTitle>
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div className="grid grid-cols-2 gap-4">
@@ -269,15 +315,15 @@ export default function KeywordsPage() {
                 </Select>
               </div>
               <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
+                <Button variant="outline" onClick={() => { resetForm(); setIsDialogOpen(false); }}>
                   {t("common.cancel")}
                 </Button>
                 <Button 
                   onClick={handleSaveKeyword} 
-                  disabled={createKeyword.isPending}
+                  disabled={createKeyword.isPending || updateKeyword.isPending}
                   data-testid="button-save-keyword"
                 >
-                  {createKeyword.isPending && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+                  {(createKeyword.isPending || updateKeyword.isPending) && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
                   {t("common.save")}
                 </Button>
               </div>
@@ -360,7 +406,7 @@ export default function KeywordsPage() {
                           : "Add keywords to automatically detect customer intent and route appropriate responses"}
                       </p>
                     </div>
-                    <Button onClick={() => setIsDialogOpen(true)} className="gap-2" data-testid="button-add-first-keyword">
+                    <Button onClick={openNewDialog} className="gap-2" data-testid="button-add-first-keyword">
                       <Plus className="w-4 h-4" />
                       {t("keywords.addNew")}
                     </Button>
@@ -405,7 +451,7 @@ export default function KeywordsPage() {
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-2">
-                      <Button variant="ghost" size="icon" data-testid={`button-edit-keyword-${keyword.id}`}>
+                      <Button variant="ghost" size="icon" onClick={() => openEditDialog(keyword)} data-testid={`button-edit-keyword-${keyword.id}`}>
                         <Edit className="w-4 h-4" />
                       </Button>
                       <Button 

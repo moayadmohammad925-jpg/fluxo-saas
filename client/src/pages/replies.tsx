@@ -39,6 +39,7 @@ export default function RepliesPage() {
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editingReply, setEditingReply] = useState<Reply | null>(null);
   const [newReplyAr, setNewReplyAr] = useState("");
   const [newReplyEn, setNewReplyEn] = useState("");
   const [newKeywordsAr, setNewKeywordsAr] = useState("");
@@ -72,6 +73,30 @@ export default function RepliesPage() {
     }
   });
 
+  const updateReply = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<InsertReply> }) => {
+      const res = await apiRequest('PATCH', `/api/replies/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/replies'] });
+      setIsDialogOpen(false);
+      setEditingReply(null);
+      resetForm();
+      toast({
+        title: isRTL ? "تم بنجاح" : "Success",
+        description: isRTL ? "تم تحديث الرد" : "Reply updated successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: isRTL ? "خطأ" : "Error",
+        description: isRTL ? "فشل في تحديث الرد" : "Failed to update reply",
+        variant: "destructive",
+      });
+    }
+  });
+
   const deleteReply = useMutation({
     mutationFn: async (id: string) => {
       await apiRequest('DELETE', `/api/replies/${id}`);
@@ -98,6 +123,22 @@ export default function RepliesPage() {
     setNewKeywordsAr("");
     setNewKeywordsEn("");
     setNewSentiment("");
+    setEditingReply(null);
+  };
+
+  const openEditDialog = (reply: Reply) => {
+    setEditingReply(reply);
+    setNewReplyAr(reply.replyAr);
+    setNewReplyEn(reply.replyEn);
+    setNewKeywordsAr(reply.keywordsAr?.join(", ") || "");
+    setNewKeywordsEn(reply.keywordsEn?.join(", ") || "");
+    setNewSentiment(reply.sentiment || "neutral");
+    setIsDialogOpen(true);
+  };
+
+  const openNewDialog = () => {
+    resetForm();
+    setIsDialogOpen(true);
   };
 
   const getSentimentBadge = (sentiment: string | null) => {
@@ -124,14 +165,19 @@ export default function RepliesPage() {
       });
       return;
     }
-    createReply.mutate({
+    const replyData = {
       replyAr: newReplyAr,
       replyEn: newReplyEn,
       keywordsAr: newKeywordsAr.split(',').map(k => k.trim()).filter(Boolean),
       keywordsEn: newKeywordsEn.split(',').map(k => k.trim()).filter(Boolean),
       sentiment: newSentiment || "neutral",
       isActive: true,
-    });
+    };
+    if (editingReply) {
+      updateReply.mutate({ id: editingReply.id, data: replyData });
+    } else {
+      createReply.mutate(replyData);
+    }
   };
 
   if (error) {
@@ -154,16 +200,15 @@ export default function RepliesPage() {
           </p>
         </div>
         
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogTrigger asChild>
-            <Button className="gap-2" data-testid="button-add-reply">
-              <Plus className="w-4 h-4" />
-              {t("replies.addNew")}
-            </Button>
-          </DialogTrigger>
+        <Button className="gap-2" onClick={openNewDialog} data-testid="button-add-reply">
+          <Plus className="w-4 h-4" />
+          {t("replies.addNew")}
+        </Button>
+        
+        <Dialog open={isDialogOpen} onOpenChange={(open) => { if (!open) resetForm(); setIsDialogOpen(open); }}>
           <DialogContent className="sm:max-w-2xl">
             <DialogHeader>
-              <DialogTitle>{t("replies.addNew")}</DialogTitle>
+              <DialogTitle>{editingReply ? (isRTL ? "تعديل الرد" : "Edit Reply") : t("replies.addNew")}</DialogTitle>
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -226,15 +271,15 @@ export default function RepliesPage() {
                 </Select>
               </div>
               <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
+                <Button variant="outline" onClick={() => { resetForm(); setIsDialogOpen(false); }}>
                   {t("common.cancel")}
                 </Button>
                 <Button 
                   onClick={handleSaveReply} 
-                  disabled={createReply.isPending}
+                  disabled={createReply.isPending || updateReply.isPending}
                   data-testid="button-save-reply"
                 >
-                  {createReply.isPending && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+                  {(createReply.isPending || updateReply.isPending) && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
                   {t("common.save")}
                 </Button>
               </div>
@@ -295,7 +340,7 @@ export default function RepliesPage() {
                           : "Create automated reply templates in Arabic and English to speed up customer communication"}
                       </p>
                     </div>
-                    <Button onClick={() => setIsDialogOpen(true)} className="gap-2" data-testid="button-add-first-reply">
+                    <Button onClick={openNewDialog} className="gap-2" data-testid="button-add-first-reply">
                       <Plus className="w-4 h-4" />
                       {t("replies.addNew")}
                     </Button>
@@ -338,7 +383,7 @@ export default function RepliesPage() {
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-2">
-                      <Button variant="ghost" size="icon" data-testid={`button-edit-reply-${reply.id}`}>
+                      <Button variant="ghost" size="icon" onClick={() => openEditDialog(reply)} data-testid={`button-edit-reply-${reply.id}`}>
                         <Edit className="w-4 h-4" />
                       </Button>
                       <Button 
