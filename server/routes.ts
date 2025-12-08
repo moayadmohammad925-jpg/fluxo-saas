@@ -689,6 +689,86 @@ export async function registerRoutes(
     });
   }));
 
+  // Meta API Sync endpoints - Fetch posts and messages from FB/IG
+  app.post("/api/meta/sync", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const { syncAllPlatforms } = await import("./services/metaApiService");
+    
+    const results = await syncAllPlatforms(userId);
+    
+    res.json({
+      success: true,
+      results,
+    });
+  }));
+
+  app.post("/api/meta/sync/:platform", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const { platform } = req.params;
+    
+    const connection = await storage.getPlatformConnectionByUserAndPlatform(userId, platform);
+    if (!connection) {
+      return res.status(404).json({ message: `No ${platform} connection found` });
+    }
+    
+    if (!connection.isConnected) {
+      return res.status(400).json({ message: `${platform} is not connected` });
+    }
+    
+    const { syncFacebookPosts, syncInstagramPosts, syncMessengerConversations } = await import("./services/metaApiService");
+    
+    let result;
+    if (platform === "facebook") {
+      result = await syncFacebookPosts(connection);
+    } else if (platform === "instagram") {
+      result = await syncInstagramPosts(connection);
+    } else if (platform === "messenger") {
+      result = await syncMessengerConversations(connection);
+    } else {
+      return res.status(400).json({ message: "Invalid platform" });
+    }
+    
+    res.json({ success: true, result });
+  }));
+
+  app.post("/api/meta/validate/:connectionId", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const { connectionId } = req.params;
+    
+    const connection = await storage.getPlatformConnection(connectionId);
+    if (!connection) {
+      return res.status(404).json({ message: "Connection not found" });
+    }
+    
+    if (connection.userId !== userId) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+    
+    const { validateConnection } = await import("./services/metaApiService");
+    const validation = await validateConnection(connection);
+    
+    res.json(validation);
+  }));
+
+  app.post("/api/meta/refresh-token/:connectionId", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const { connectionId } = req.params;
+    
+    const connection = await storage.getPlatformConnection(connectionId);
+    if (!connection) {
+      return res.status(404).json({ message: "Connection not found" });
+    }
+    
+    if (connection.userId !== userId) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+    
+    const { refreshAccessToken } = await import("./services/metaApiService");
+    const success = await refreshAccessToken(connection);
+    
+    res.json({ success });
+  }));
+
   // Two-Factor Authentication API
   app.get("/api/2fa/status", asyncHandler(async (req, res) => {
     const userId = req.query.userId as string;

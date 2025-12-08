@@ -74,11 +74,13 @@ export interface IStorage {
   // Conversations - Multi-tenant (scoped by userId)
   getConversations(userId: string): Promise<Conversation[]>;
   getConversation(userId: string, id: string): Promise<Conversation | undefined>;
+  getConversationByExternalId(userId: string, externalId: string): Promise<Conversation | undefined>;
   createConversation(conversation: InsertConversation): Promise<Conversation>;
   updateConversation(userId: string, id: string, conversation: Partial<InsertConversation>): Promise<Conversation | undefined>;
 
   // Messages - Multi-tenant (scoped by userId)
   getMessages(userId: string, conversationId: string): Promise<Message[]>;
+  getMessageByExternalId(userId: string, externalId: string): Promise<Message | undefined>;
   createMessage(message: InsertMessage): Promise<Message>;
 
   // Analytics - Multi-tenant (scoped by userId)
@@ -288,9 +290,23 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
+  async getConversationByExternalId(userId: string, externalId: string): Promise<Conversation | undefined> {
+    const result = await db.select().from(conversations).where(
+      and(eq(conversations.userId, userId), eq(conversations.externalId, externalId))
+    );
+    return result[0];
+  }
+
   // Messages - Multi-tenant methods
   async getMessages(userId: string, conversationId: string): Promise<Message[]> {
     return db.select().from(messages).where(and(eq(messages.conversationId, conversationId), eq(messages.userId, userId))).orderBy(asc(messages.createdAt));
+  }
+
+  async getMessageByExternalId(userId: string, externalId: string): Promise<Message | undefined> {
+    const result = await db.select().from(messages).where(
+      and(eq(messages.userId, userId), eq(messages.externalId, externalId))
+    );
+    return result[0];
   }
 
   async createMessage(message: InsertMessage): Promise<Message> {
