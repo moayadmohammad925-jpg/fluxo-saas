@@ -3,6 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useQuery } from "@tanstack/react-query";
+import { PageTransition, StaggerContainer, StaggerItem, FadeIn } from "@/components/motion-wrapper";
 import { 
   MessageSquare, 
   Bot, 
@@ -161,9 +162,9 @@ export default function Dashboard() {
   }
 
   return (
-    <div className={`p-6 space-y-6 ${isRTL ? "font-arabic" : ""}`}>
+    <PageTransition className={`p-6 space-y-6 ${isRTL ? "font-arabic" : ""}`}>
       {/* Header */}
-      <div className="flex items-center justify-between gap-4 flex-wrap">
+      <FadeIn className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold" data-testid="text-dashboard-title">
             {t("dashboard.title")}
@@ -176,43 +177,47 @@ export default function Dashboard() {
           <Zap className="w-3 h-3 text-chart-2" />
           {isRTL ? "الذكاء الاصطناعي نشط" : "AI Active"}
         </Badge>
-      </div>
+      </FadeIn>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <StaggerContainer key={analyticsLoading ? "loading" : "loaded"} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {analyticsLoading ? (
           Array.from({ length: 4 }).map((_, index) => (
-            <Card key={index} className="p-4">
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-4 w-4" />
-              </div>
-              <div className="flex items-end justify-between gap-2">
-                <Skeleton className="h-8 w-16" />
-                <Skeleton className="h-4 w-12" />
-              </div>
-            </Card>
+            <StaggerItem key={index}>
+              <Card className="p-4">
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <Skeleton className="h-4 w-24" />
+                  <Skeleton className="h-4 w-4" />
+                </div>
+                <div className="flex items-end justify-between gap-2">
+                  <Skeleton className="h-8 w-16" />
+                  <Skeleton className="h-4 w-12" />
+                </div>
+              </Card>
+            </StaggerItem>
           ))
         ) : (
           stats.map((stat, index) => (
-            <Card key={index} className="p-4">
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <span className="text-sm text-muted-foreground">{stat.label}</span>
-                <stat.icon className="w-4 h-4 text-muted-foreground" />
-              </div>
-              <div className="flex items-end justify-between gap-2">
-                <span className="text-2xl font-bold" data-testid={`stat-value-${index}`}>
-                  {stat.value}
-                </span>
-                <div className={`flex items-center gap-1 text-sm ${stat.positive ? "text-chart-2" : "text-chart-5"}`}>
-                  {stat.positive ? <ArrowUpRight className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
-                  {stat.change}
+            <StaggerItem key={index}>
+              <Card className="p-4">
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <span className="text-sm text-muted-foreground">{stat.label}</span>
+                  <stat.icon className="w-4 h-4 text-muted-foreground" />
                 </div>
-              </div>
-            </Card>
+                <div className="flex items-end justify-between gap-2">
+                  <span className="text-2xl font-bold" data-testid={`stat-value-${index}`}>
+                    {stat.value}
+                  </span>
+                  <div className={`flex items-center gap-1 text-sm ${stat.positive ? "text-chart-2" : "text-chart-5"}`}>
+                    {stat.positive ? <ArrowUpRight className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
+                    {stat.change}
+                  </div>
+                </div>
+              </Card>
+            </StaggerItem>
           ))
         )}
-      </div>
+      </StaggerContainer>
 
       {/* Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -403,6 +408,6 @@ export default function Dashboard() {
           )}
         </Card>
       </div>
-    </div>
+    </PageTransition>
   );
 }

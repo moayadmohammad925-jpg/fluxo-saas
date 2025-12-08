@@ -194,6 +194,21 @@
   html[dir="rtl"] .text-right {
     text-align: left;
   }
+
+  /* RTL opt-in flex direction adjustment - use .rtl-reverse class on elements that should flip */
+  html[dir="rtl"] .rtl-reverse {
+    flex-direction: row-reverse;
+  }
+
+  /* RTL icon flipping for directional icons */
+  html[dir="rtl"] .rtl-flip {
+    transform: scaleX(-1);
+  }
+
+  /* Smooth transitions for theme and language changes */
+  html {
+    transition: background-color 0.2s ease-in-out, color 0.2s ease-in-out;
+  }
 }
 
 /**
