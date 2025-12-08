@@ -123,12 +123,27 @@ async function findReplyForPost(
   return firstReply && firstReply.isActive ? firstReply : null;
 }
 
-export async function processAutoReplies(): Promise<AutoReplyResult[]> {
+export async function processAutoReplies(forUserId?: string): Promise<AutoReplyResult[]> {
   const results: AutoReplyResult[] = [];
   
   const pendingEvents = await storage.getWebhookEventsByStatus("pending");
   
   for (const event of pendingEvents.slice(0, 10)) {
+    // If a userId is specified, only process events for that user's pages
+    if (forUserId) {
+      const pageId = extractPageIdFromWebhook(event);
+      if (pageId) {
+        const connection = await storage.getPlatformConnectionByPageId(pageId);
+        if (!connection || connection.userId !== forUserId) {
+          // Skip events not belonging to this user
+          continue;
+        }
+      } else {
+        // Can't determine ownership, skip
+        continue;
+      }
+    }
+    
     const result = await processSingleEvent(event);
     results.push(result);
   }

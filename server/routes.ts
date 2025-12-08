@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { analyzeStorePatterns } from "./services/aiProcessor";
+import { processAutoReplies } from "./services/autoReplyEngine";
 import {
   insertPostSchema,
   insertReplySchema,
@@ -1043,6 +1044,55 @@ export async function registerRoutes(
       return res.status(404).json({ message: "Mapping not found" });
     }
     res.status(204).send();
+  }));
+
+  // Automation Engine API - Protected with multi-tenant isolation
+  // This endpoint processes only the authenticated user's webhook events.
+  app.post("/api/automation/process", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    // Process only events for this user's platform connections
+    const results = await processAutoReplies(userId);
+    res.json({ 
+      success: true, 
+      processed: results.length, 
+      results: results.map(r => ({
+        eventId: r.eventId,
+        success: r.success,
+        replySent: r.replySent,
+        error: r.error,
+      }))
+    });
+  }));
+
+  app.get("/api/automation/status", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    // Get user's platform connections to filter events
+    const userConnections = await storage.getPlatformConnections(userId);
+    const userPageIds = userConnections.map(c => c.pageId).filter(Boolean);
+    
+    // Only show aggregate counts, not detailed event data
+    res.json({
+      automationEnabled: true,
+      hasConnections: userConnections.length > 0,
+      connectedPlatforms: userConnections.filter(c => c.isConnected).length,
+    });
+  }));
+
+  app.get("/api/automation/logs", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    // Get user's platform connections
+    const userConnections = await storage.getPlatformConnections(userId);
+    const userPageIds = new Set(userConnections.map(c => c.pageId).filter(Boolean));
+    
+    // Don't expose detailed webhook logs - only summary for user's own data
+    res.json({
+      message: "Automation logs available for connected platforms",
+      connectedPlatforms: userConnections.filter(c => c.isConnected).map(c => ({
+        platform: c.platform,
+        pageName: c.pageName,
+        status: c.connectionStatus,
+      })),
+    });
   }));
 
   // Testimonials API
