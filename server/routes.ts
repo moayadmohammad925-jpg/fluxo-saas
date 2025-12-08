@@ -552,26 +552,36 @@ export async function registerRoutes(
     });
   }));
 
-  // Platform Connections API (Meta OAuth Foundation)
-  app.get("/api/platform-connections", asyncHandler(async (req, res) => {
-    const userId = req.query.userId as string;
-    if (!userId) {
-      return res.status(400).json({ message: "userId query parameter is required" });
-    }
+  // Platform Connections API (Meta OAuth Foundation) - Protected by authentication
+  app.get("/api/platform-connections", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
     const connections = await storage.getPlatformConnections(userId);
     res.json(connections);
   }));
 
-  app.get("/api/platform-connections/:id", asyncHandler(async (req, res) => {
+  app.get("/api/platform-connections/:id", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
     const connection = await storage.getPlatformConnection(req.params.id);
     if (!connection) {
       return res.status(404).json({ message: "Platform connection not found" });
     }
+    // Ensure user can only access their own connections
+    if (connection.userId !== userId) {
+      return res.status(403).json({ message: "Access denied" });
+    }
     res.json(connection);
   }));
 
-  app.post("/api/platform-connections", asyncHandler(async (req, res) => {
-    const result = insertPlatformConnectionSchema.safeParse(req.body);
+  app.post("/api/platform-connections", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    // Only allow specific fields from request body, enforce userId from session
+    const allowedData = {
+      userId, // Always from session, not request
+      platform: req.body.platform,
+      isConnected: req.body.isConnected ?? false,
+      connectionStatus: req.body.connectionStatus ?? 'disconnected',
+    };
+    const result = insertPlatformConnectionSchema.safeParse(allowedData);
     if (!result.success) {
       return res.status(400).json({ message: "Invalid platform connection data", errors: result.error.errors });
     }
@@ -579,28 +589,53 @@ export async function registerRoutes(
     res.status(201).json(connection);
   }));
 
-  app.patch("/api/platform-connections/:id", asyncHandler(async (req, res) => {
-    const connection = await storage.updatePlatformConnection(req.params.id, req.body);
-    if (!connection) {
+  app.patch("/api/platform-connections/:id", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const existing = await storage.getPlatformConnection(req.params.id);
+    if (!existing) {
       return res.status(404).json({ message: "Platform connection not found" });
     }
+    // Ensure user can only update their own connections
+    if (existing.userId !== userId) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+    // Whitelist allowed fields - prevent userId modification and sensitive token updates via API
+    const allowedUpdates: Record<string, any> = {};
+    const safeFields = ['isConnected', 'connectionStatus', 'lastError', 'permissions'];
+    for (const field of safeFields) {
+      if (req.body[field] !== undefined) {
+        allowedUpdates[field] = req.body[field];
+      }
+    }
+    // Block any attempt to modify userId or tokens via API
+    if (Object.keys(allowedUpdates).length === 0) {
+      return res.status(400).json({ message: "No valid fields to update" });
+    }
+    const connection = await storage.updatePlatformConnection(req.params.id, allowedUpdates);
     res.json(connection);
   }));
 
-  app.delete("/api/platform-connections/:id", asyncHandler(async (req, res) => {
-    const deleted = await storage.deletePlatformConnection(req.params.id);
-    if (!deleted) {
+  app.delete("/api/platform-connections/:id", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const existing = await storage.getPlatformConnection(req.params.id);
+    if (!existing) {
       return res.status(404).json({ message: "Platform connection not found" });
     }
+    // Ensure user can only delete their own connections
+    if (existing.userId !== userId) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+    const deleted = await storage.deletePlatformConnection(req.params.id);
     res.status(204).send();
   }));
 
   // OAuth Initiation endpoint - generates authorization URL for Meta platforms
-  app.get("/api/oauth/meta/authorize", asyncHandler(async (req, res) => {
-    const { platform, userId, redirectUri } = req.query;
+  app.get("/api/oauth/meta/authorize", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const { platform, redirectUri } = req.query;
+    const userId = req.user.claims.sub;
     
-    if (!platform || !userId) {
-      return res.status(400).json({ message: "platform and userId are required" });
+    if (!platform) {
+      return res.status(400).json({ message: "platform is required" });
     }
     
     // Meta OAuth configuration
@@ -764,12 +799,22 @@ export async function registerRoutes(
     }
   }));
 
-  // Disconnect platform
-  app.post("/api/oauth/meta/disconnect", asyncHandler(async (req, res) => {
+  // Disconnect platform - Protected by authentication
+  app.post("/api/oauth/meta/disconnect", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
     const { connectionId } = req.body;
     
     if (!connectionId) {
       return res.status(400).json({ message: "connectionId is required" });
+    }
+    
+    // Verify ownership before disconnecting
+    const existing = await storage.getPlatformConnection(connectionId);
+    if (!existing) {
+      return res.status(404).json({ message: "Platform connection not found" });
+    }
+    if (existing.userId !== userId) {
+      return res.status(403).json({ message: "Access denied" });
     }
     
     const connection = await storage.updatePlatformConnection(connectionId, {
@@ -779,10 +824,6 @@ export async function registerRoutes(
       refreshToken: null,
       pageAccessToken: null,
     });
-    
-    if (!connection) {
-      return res.status(404).json({ message: "Platform connection not found" });
-    }
     
     res.json({ success: true, connection });
   }));
