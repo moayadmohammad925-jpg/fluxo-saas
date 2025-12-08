@@ -29,6 +29,8 @@ import {
   type TwoFactorSettings,
   type StoreInsights,
   type InsertStoreInsights,
+  type PostReplyMapping,
+  type InsertPostReplyMapping,
   users,
   posts,
   replies,
@@ -42,6 +44,7 @@ import {
   webhookEvents,
   twoFactorAuth,
   storeInsights,
+  postReplyMappings,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and } from "drizzle-orm";
@@ -136,6 +139,13 @@ export interface IStorage {
   getStoreInsights(userId: string): Promise<StoreInsights | undefined>;
   createStoreInsights(insights: InsertStoreInsights): Promise<StoreInsights>;
   updateStoreInsights(userId: string, insights: Partial<Omit<InsertStoreInsights, 'userId'>>): Promise<StoreInsights | undefined>;
+
+  // Post-Reply Mappings - Multi-tenant (scoped by userId)
+  getPostReplyMappings(userId: string): Promise<PostReplyMapping[]>;
+  getPostReplyMappingsByPost(userId: string, postId: string): Promise<PostReplyMapping[]>;
+  createPostReplyMapping(mapping: InsertPostReplyMapping): Promise<PostReplyMapping>;
+  deletePostReplyMapping(userId: string, id: string): Promise<boolean>;
+  deletePostReplyMappingsByPostAndReply(userId: string, postId: string, replyId: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -612,6 +622,36 @@ export class DatabaseStorage implements IStorage {
     const updateData = { ...safeInsights, updatedAt: new Date() };
     const result = await db.update(storeInsights).set(updateData).where(eq(storeInsights.userId, userId)).returning();
     return result[0];
+  }
+
+  // Post-Reply Mappings - Multi-tenant methods
+  async getPostReplyMappings(userId: string): Promise<PostReplyMapping[]> {
+    return db.select().from(postReplyMappings).where(eq(postReplyMappings.userId, userId)).orderBy(desc(postReplyMappings.createdAt));
+  }
+
+  async getPostReplyMappingsByPost(userId: string, postId: string): Promise<PostReplyMapping[]> {
+    return db.select().from(postReplyMappings).where(and(eq(postReplyMappings.userId, userId), eq(postReplyMappings.postId, postId)));
+  }
+
+  async createPostReplyMapping(mapping: InsertPostReplyMapping): Promise<PostReplyMapping> {
+    const result = await db.insert(postReplyMappings).values(mapping).returning();
+    return result[0];
+  }
+
+  async deletePostReplyMapping(userId: string, id: string): Promise<boolean> {
+    const result = await db.delete(postReplyMappings).where(and(eq(postReplyMappings.id, id), eq(postReplyMappings.userId, userId))).returning();
+    return result.length > 0;
+  }
+
+  async deletePostReplyMappingsByPostAndReply(userId: string, postId: string, replyId: string): Promise<boolean> {
+    const result = await db.delete(postReplyMappings).where(
+      and(
+        eq(postReplyMappings.userId, userId),
+        eq(postReplyMappings.postId, postId),
+        eq(postReplyMappings.replyId, replyId)
+      )
+    ).returning();
+    return result.length > 0;
   }
 }
 

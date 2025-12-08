@@ -48,7 +48,7 @@ export default function PostsPage() {
   });
 
   const createPost = useMutation({
-    mutationFn: async (data: InsertPost) => {
+    mutationFn: async (data: Omit<InsertPost, 'userId'>) => {
       const res = await apiRequest('POST', '/api/posts', data);
       return res.json();
     },

@@ -15,6 +15,7 @@ import {
   insertPipelineStageSchema,
   insertPlatformConnectionSchema,
   insertWebhookEventSchema,
+  insertPostReplyMappingSchema,
 } from "@shared/schema";
 
 const asyncHandler = (fn: (req: Request, res: Response, next: NextFunction) => Promise<any>) => 
@@ -1230,6 +1231,76 @@ export async function registerRoutes(
       });
       res.status(201).json(created);
     }
+  }));
+
+  // Post-Reply Mappings API - Protected with multi-tenant isolation
+  app.get("/api/post-reply-mappings", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const mappings = await storage.getPostReplyMappings(userId);
+    res.json(mappings);
+  }));
+
+  app.get("/api/post-reply-mappings/by-post/:postId", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const mappings = await storage.getPostReplyMappingsByPost(userId, req.params.postId);
+    res.json(mappings);
+  }));
+
+  app.post("/api/post-reply-mappings", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const { postId, replyId } = req.body;
+    
+    // Verify postId belongs to the authenticated user
+    const post = await storage.getPost(userId, postId);
+    if (!post) {
+      return res.status(404).json({ message: "Post not found or access denied" });
+    }
+    
+    // Verify replyId belongs to the authenticated user
+    const reply = await storage.getReply(userId, replyId);
+    if (!reply) {
+      return res.status(404).json({ message: "Reply not found or access denied" });
+    }
+    
+    const mappingData = { postId, replyId, userId };
+    const result = insertPostReplyMappingSchema.safeParse(mappingData);
+    if (!result.success) {
+      return res.status(400).json({ message: "Invalid mapping data", errors: result.error.errors });
+    }
+    const mapping = await storage.createPostReplyMapping(result.data);
+    res.status(201).json(mapping);
+  }));
+
+  app.delete("/api/post-reply-mappings/:id", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const deleted = await storage.deletePostReplyMapping(userId, req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ message: "Mapping not found" });
+    }
+    res.status(204).send();
+  }));
+
+  app.delete("/api/post-reply-mappings/by-post-reply/:postId/:replyId", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const { postId, replyId } = req.params;
+    
+    // Verify postId belongs to the authenticated user
+    const post = await storage.getPost(userId, postId);
+    if (!post) {
+      return res.status(404).json({ message: "Post not found or access denied" });
+    }
+    
+    // Verify replyId belongs to the authenticated user
+    const reply = await storage.getReply(userId, replyId);
+    if (!reply) {
+      return res.status(404).json({ message: "Reply not found or access denied" });
+    }
+    
+    const deleted = await storage.deletePostReplyMappingsByPostAndReply(userId, postId, replyId);
+    if (!deleted) {
+      return res.status(404).json({ message: "Mapping not found" });
+    }
+    res.status(204).send();
   }));
 
   return httpServer;

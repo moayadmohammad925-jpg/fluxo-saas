@@ -28,6 +28,7 @@ import {
   PieChart,
   Users,
   History,
+  Link2,
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
@@ -45,6 +46,7 @@ export function AppSidebar() {
     { icon: FileText, label: t("dashboard.posts"), path: "/dashboard/posts" },
     { icon: MessageSquare, label: t("dashboard.replies"), path: "/dashboard/replies" },
     { icon: Key, label: t("dashboard.keywords"), path: "/dashboard/keywords" },
+    { icon: Link2, label: isRTL ? "ربط الردود" : "Post Mappings", path: "/dashboard/post-mappings" },
     { icon: Inbox, label: t("dashboard.inbox"), path: "/dashboard/inbox" },
     { icon: BarChart3, label: t("dashboard.analytics"), path: "/dashboard/analytics" },
     { icon: Settings, label: t("dashboard.settings"), path: "/dashboard/settings" },
