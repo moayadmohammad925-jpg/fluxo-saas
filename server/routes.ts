@@ -1,6 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { setupAuth, isAuthenticated } from "./replitAuth";
 import {
   insertPostSchema,
   insertReplySchema,
@@ -15,7 +16,6 @@ import {
   insertWebhookEventSchema,
 } from "@shared/schema";
 
-// Async handler wrapper to catch errors and forward to error middleware
 const asyncHandler = (fn: (req: Request, res: Response, next: NextFunction) => Promise<any>) => 
   (req: Request, res: Response, next: NextFunction) => {
     Promise.resolve(fn(req, res, next)).catch(next);
@@ -25,6 +25,17 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+
+  await setupAuth(app);
+
+  app.get('/api/auth/user', isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const user = await storage.getUser(userId);
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+    res.json(user);
+  }));
 
   // Posts API
   app.get("/api/posts", asyncHandler(async (_req, res) => {

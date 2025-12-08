@@ -1,43 +1,62 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, boolean, timestamp, jsonb, decimal, date } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, boolean, timestamp, jsonb, decimal, date, index } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { relations } from "drizzle-orm";
 
+// Session storage table - Required for Replit Auth
+export const sessions = pgTable(
+  "sessions",
+  {
+    sid: varchar("sid").primaryKey(),
+    sess: jsonb("sess").notNull(),
+    expire: timestamp("expire").notNull(),
+  },
+  (table) => [index("IDX_session_expire").on(table.expire)],
+);
+
+// User storage table - Required for Replit Auth
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  email: varchar("email").unique(),
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
+  storeName: varchar("store_name"),
+  preferredLanguage: varchar("preferred_language").default("en"), // en, ar
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
-});
-
-export type InsertUser = z.infer<typeof insertUserSchema>;
+export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
 
-// Social Media Posts
+// Social Media Posts (Multi-tenant)
 export const posts = pgTable("posts", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Multi-tenant isolation
   platform: text("platform").notNull(), // facebook, instagram, messenger
+  postId: text("post_id"), // External platform post ID
   content: text("content").notNull(),
   mediaUrl: text("media_url"),
+  mediaType: text("media_type"), // image, video, reel, carousel
   status: text("status").notNull().default("active"), // active, paused, archived
   commentsCount: integer("comments_count").default(0),
   likesCount: integer("likes_count").default(0),
   reachCount: integer("reach_count").default(0),
+  productType: text("product_type"), // AI-detected product type
   createdAt: timestamp("created_at").defaultNow(),
+  fetchedAt: timestamp("fetched_at"),
 });
 
 export const insertPostSchema = createInsertSchema(posts).omit({ id: true, createdAt: true });
 export type InsertPost = z.infer<typeof insertPostSchema>;
 export type Post = typeof posts.$inferSelect;
 
-// Reply Bank (Bilingual)
+// Reply Bank (Bilingual, Multi-tenant)
 export const replies = pgTable("replies", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Multi-tenant isolation
   replyAr: text("reply_ar").notNull(),
   replyEn: text("reply_en").notNull(),
   keywordsAr: text("keywords_ar").array().default(sql`'{}'::text[]`),
@@ -54,9 +73,10 @@ export const insertReplySchema = createInsertSchema(replies).omit({ id: true, cr
 export type InsertReply = z.infer<typeof insertReplySchema>;
 export type Reply = typeof replies.$inferSelect;
 
-// Keywords for detection
+// Keywords for detection (Multi-tenant)
 export const keywords = pgTable("keywords", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Multi-tenant isolation
   keywordAr: text("keyword_ar"),
   keywordEn: text("keyword_en"),
   category: text("category").notNull(), // product, pricing, shipping, support, complaint
@@ -70,12 +90,15 @@ export const insertKeywordSchema = createInsertSchema(keywords).omit({ id: true,
 export type InsertKeyword = z.infer<typeof insertKeywordSchema>;
 export type Keyword = typeof keywords.$inferSelect;
 
-// Conversations/Inbox
+// Conversations/Inbox (Multi-tenant)
 export const conversations = pgTable("conversations", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Multi-tenant isolation
   platform: text("platform").notNull(),
+  externalId: text("external_id"), // External platform conversation ID
   customerName: text("customer_name").notNull(),
   customerAvatar: text("customer_avatar"),
+  customerId: text("customer_id"), // External customer ID
   lastMessage: text("last_message"),
   lastMessageTime: timestamp("last_message_time").defaultNow(),
   status: text("status").default("open"), // open, resolved, pending
@@ -89,10 +112,12 @@ export const insertConversationSchema = createInsertSchema(conversations).omit({
 export type InsertConversation = z.infer<typeof insertConversationSchema>;
 export type Conversation = typeof conversations.$inferSelect;
 
-// Messages within conversations
+// Messages within conversations (Multi-tenant)
 export const messages = pgTable("messages", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(), // Multi-tenant isolation
   conversationId: varchar("conversation_id").notNull(),
+  externalId: text("external_id"), // External platform message ID
   content: text("content").notNull(),
   isFromCustomer: boolean("is_from_customer").default(true),
   isAiGenerated: boolean("is_ai_generated").default(false),
@@ -321,3 +346,69 @@ export const twoFactorSettingsSchema = z.object({
 });
 
 export type TwoFactorSettings = z.infer<typeof twoFactorSettingsSchema>;
+
+// AI Store Insights (Multi-tenant - AI analysis results per user)
+export const storeInsights = pgTable("store_insights", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().unique(),
+  storeCategory: text("store_category"), // AI-detected store category
+  storeCategoryAr: text("store_category_ar"),
+  topQuestions: text("top_questions").array().default(sql`'{}'::text[]`),
+  topQuestionsAr: text("top_questions_ar").array().default(sql`'{}'::text[]`),
+  customerIntents: jsonb("customer_intents"), // Array of intent patterns
+  suggestedKeywords: text("suggested_keywords").array().default(sql`'{}'::text[]`),
+  suggestedKeywordsAr: text("suggested_keywords_ar").array().default(sql`'{}'::text[]`),
+  suggestedReplies: jsonb("suggested_replies"), // Array of suggested reply templates
+  analysisStatus: text("analysis_status").default("pending"), // pending, analyzing, completed, failed
+  lastAnalyzedAt: timestamp("last_analyzed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertStoreInsightsSchema = createInsertSchema(storeInsights).omit({ 
+  id: true, 
+  createdAt: true,
+  updatedAt: true 
+});
+export type InsertStoreInsights = z.infer<typeof insertStoreInsightsSchema>;
+export type StoreInsights = typeof storeInsights.$inferSelect;
+
+// Post-to-Reply Mappings (Multi-tenant - user assigns replies to posts)
+export const postReplyMappings = pgTable("post_reply_mappings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  postId: varchar("post_id").notNull(),
+  replyId: varchar("reply_id").notNull(),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertPostReplyMappingSchema = createInsertSchema(postReplyMappings).omit({ 
+  id: true, 
+  createdAt: true 
+});
+export type InsertPostReplyMapping = z.infer<typeof insertPostReplyMappingSchema>;
+export type PostReplyMapping = typeof postReplyMappings.$inferSelect;
+
+// User Settings (Multi-tenant)
+export const userSettings = pgTable("user_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().unique(),
+  aiEnabled: boolean("ai_enabled").default(true),
+  autoReplyDelay: integer("auto_reply_delay").default(2),
+  defaultLanguage: text("default_language").default("en"),
+  notificationsEnabled: boolean("notifications_enabled").default(true),
+  workingHoursEnabled: boolean("working_hours_enabled").default(false),
+  workingHoursStart: text("working_hours_start").default("09:00"),
+  workingHoursEnd: text("working_hours_end").default("17:00"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertUserSettingsSchema = createInsertSchema(userSettings).omit({ 
+  id: true, 
+  createdAt: true,
+  updatedAt: true 
+});
+export type InsertUserSettings = z.infer<typeof insertUserSettingsSchema>;
+export type UserSettings = typeof userSettings.$inferSelect;
