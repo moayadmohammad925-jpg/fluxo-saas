@@ -32,6 +32,11 @@ import {
   Unlink,
   Loader2,
   ExternalLink,
+  Key,
+  Eye,
+  EyeOff,
+  Trash2,
+  Pencil,
 } from "lucide-react";
 import { SiFacebook, SiInstagram, SiMessenger } from "react-icons/si";
 import { useToast } from "@/hooks/use-toast";
@@ -79,9 +84,65 @@ export default function Settings() {
     workingHoursEnd: "18:00",
   });
 
+  // API Keys management state
+  const [showApiKeys, setShowApiKeys] = useState(false);
+  const [isEditingKeys, setIsEditingKeys] = useState(false);
+  const [editMetaAppId, setEditMetaAppId] = useState("");
+  const [editMetaAppSecret, setEditMetaAppSecret] = useState("");
+
   // Fetch platform connections from API
   const { data: platformConnections = [], isLoading: isLoadingConnections } = useQuery<PlatformConnection[]>({
     queryKey: ['/api/platform-connections'],
+  });
+
+  // Fetch API keys
+  const { data: apiKeysData, isLoading: isLoadingApiKeys } = useQuery<{ configured: boolean; metaAppId?: string }>({
+    queryKey: ['/api/setup/api-keys'],
+  });
+
+  // Update API keys mutation
+  const updateApiKeysMutation = useMutation({
+    mutationFn: async (data: { metaAppId: string; metaAppSecret: string }) => {
+      await apiRequest('POST', '/api/setup/api-keys', data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/setup/api-keys'] });
+      setIsEditingKeys(false);
+      setEditMetaAppId("");
+      setEditMetaAppSecret("");
+      toast({
+        title: isRTL ? "تم الحفظ" : "Keys Updated",
+        description: isRTL ? "تم تحديث مفاتيح API بنجاح" : "API keys updated successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: isRTL ? "خطأ" : "Error",
+        description: error.message || (isRTL ? "فشل في تحديث المفاتيح" : "Failed to update keys"),
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Delete API keys mutation
+  const deleteApiKeysMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest('DELETE', '/api/setup/api-keys');
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/setup/api-keys'] });
+      toast({
+        title: isRTL ? "تم الحذف" : "Keys Deleted",
+        description: isRTL ? "تم حذف مفاتيح API بنجاح" : "API keys deleted successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: isRTL ? "خطأ" : "Error",
+        description: error.message || (isRTL ? "فشل في حذف المفاتيح" : "Failed to delete keys"),
+        variant: "destructive",
+      });
+    },
   });
 
   // Connect mutation - initiates OAuth flow
@@ -474,6 +535,161 @@ export default function Settings() {
               </Badge>
             </div>
           </div>
+        </Card>
+
+        <Card className="p-6">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="w-10 h-10 rounded-lg bg-destructive/10 flex items-center justify-center">
+              <Key className="w-5 h-5 text-destructive" />
+            </div>
+            <div>
+              <h2 className="text-lg font-semibold" data-testid="text-api-keys-title">
+                {isRTL ? "مفاتيح API" : "API Keys"}
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                {isRTL ? "إدارة مفاتيح API للمنصات الخارجية" : "Manage API keys for external platforms"}
+              </p>
+            </div>
+          </div>
+
+          {isLoadingApiKeys ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+            </div>
+          ) : isEditingKeys ? (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>{isRTL ? "معرف تطبيق Meta" : "Meta App ID"}</Label>
+                <Input
+                  type="text"
+                  value={editMetaAppId}
+                  onChange={(e) => setEditMetaAppId(e.target.value)}
+                  placeholder={isRTL ? "أدخل معرف التطبيق" : "Enter App ID"}
+                  data-testid="input-edit-meta-app-id"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>{isRTL ? "مفتاح تطبيق Meta السري" : "Meta App Secret"}</Label>
+                <Input
+                  type="password"
+                  value={editMetaAppSecret}
+                  onChange={(e) => setEditMetaAppSecret(e.target.value)}
+                  placeholder={isRTL ? "أدخل المفتاح السري" : "Enter App Secret"}
+                  data-testid="input-edit-meta-app-secret"
+                />
+              </div>
+              <div className="flex items-center gap-2 justify-end">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setIsEditingKeys(false);
+                    setEditMetaAppId("");
+                    setEditMetaAppSecret("");
+                  }}
+                  data-testid="button-cancel-edit-keys"
+                >
+                  {isRTL ? "إلغاء" : "Cancel"}
+                </Button>
+                <Button
+                  onClick={() => updateApiKeysMutation.mutate({ metaAppId: editMetaAppId, metaAppSecret: editMetaAppSecret })}
+                  disabled={!editMetaAppId || !editMetaAppSecret || updateApiKeysMutation.isPending}
+                  className="gap-2"
+                  data-testid="button-save-api-keys"
+                >
+                  {updateApiKeysMutation.isPending ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Save className="w-4 h-4" />
+                  )}
+                  {isRTL ? "حفظ" : "Save"}
+                </Button>
+              </div>
+            </div>
+          ) : apiKeysData?.configured ? (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-4 p-4 rounded-lg bg-muted/50">
+                <div className="flex items-center gap-3">
+                  <div>
+                    <span className="font-medium">{isRTL ? "معرف تطبيق Meta" : "Meta App ID"}</span>
+                    <div className="flex items-center gap-2 mt-1">
+                      <code className="text-xs bg-muted px-2 py-1 rounded" data-testid="text-meta-app-id">
+                        {showApiKeys ? apiKeysData.metaAppId : `****${apiKeysData.metaAppId?.slice(-4) || ""}`}
+                      </code>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => setShowApiKeys(!showApiKeys)}
+                        data-testid="button-toggle-show-keys"
+                      >
+                        {showApiKeys ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+                <Badge variant="secondary" className="gap-1">
+                  <CheckCircle className="w-3 h-3" />
+                  {isRTL ? "مكوّن" : "Configured"}
+                </Badge>
+              </div>
+
+              <div className="flex items-center justify-between gap-4 p-4 rounded-lg bg-muted/50">
+                <div>
+                  <span className="font-medium">{isRTL ? "مفتاح تطبيق Meta السري" : "Meta App Secret"}</span>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {isRTL ? "مشفر وآمن" : "Encrypted and secure"}
+                  </p>
+                </div>
+                <Badge variant="secondary" className="gap-1">
+                  <Shield className="w-3 h-3" />
+                  {isRTL ? "محمي" : "Protected"}
+                </Badge>
+              </div>
+
+              <div className="flex items-center gap-2 justify-end">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setEditMetaAppId(apiKeysData?.metaAppId || "");
+                    setIsEditingKeys(true);
+                  }}
+                  className="gap-2"
+                  data-testid="button-edit-api-keys"
+                >
+                  <Pencil className="w-4 h-4" />
+                  {isRTL ? "تعديل" : "Edit"}
+                </Button>
+                <Button
+                  variant="destructive"
+                  onClick={() => deleteApiKeysMutation.mutate()}
+                  disabled={deleteApiKeysMutation.isPending}
+                  className="gap-2"
+                  data-testid="button-delete-api-keys"
+                >
+                  {deleteApiKeysMutation.isPending ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="w-4 h-4" />
+                  )}
+                  {isRTL ? "حذف" : "Delete"}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="text-center py-6">
+              <Key className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+              <p className="text-muted-foreground mb-4">
+                {isRTL ? "لم يتم تكوين مفاتيح API بعد" : "No API keys configured yet"}
+              </p>
+              <Button
+                onClick={() => setIsEditingKeys(true)}
+                className="gap-2"
+                data-testid="button-add-api-keys"
+              >
+                <Key className="w-4 h-4" />
+                {isRTL ? "إضافة مفاتيح API" : "Add API Keys"}
+              </Button>
+            </div>
+          )}
         </Card>
 
         <div className="flex justify-end">
