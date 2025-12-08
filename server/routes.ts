@@ -23,6 +23,60 @@ const asyncHandler = (fn: (req: Request, res: Response, next: NextFunction) => P
     Promise.resolve(fn(req, res, next)).catch(next);
   };
 
+// Simple in-memory rate limiter
+interface RateLimitEntry {
+  count: number;
+  resetTime: number;
+}
+
+const rateLimitStore = new Map<string, RateLimitEntry>();
+
+const createRateLimiter = (options: { 
+  windowMs: number; 
+  max: number; 
+  message?: string;
+}) => {
+  const { windowMs, max, message = "Too many requests, please try again later." } = options;
+  
+  return (req: Request, res: Response, next: NextFunction) => {
+    const key = (req as any).user?.claims?.sub || req.ip || 'anonymous';
+    const now = Date.now();
+    
+    let entry = rateLimitStore.get(key);
+    
+    // Clean up expired entries periodically
+    if (rateLimitStore.size > 10000) {
+      for (const [k, v] of rateLimitStore.entries()) {
+        if (now > v.resetTime) {
+          rateLimitStore.delete(k);
+        }
+      }
+    }
+    
+    if (!entry || now > entry.resetTime) {
+      entry = { count: 1, resetTime: now + windowMs };
+      rateLimitStore.set(key, entry);
+    } else {
+      entry.count++;
+    }
+    
+    res.setHeader('X-RateLimit-Limit', max.toString());
+    res.setHeader('X-RateLimit-Remaining', Math.max(0, max - entry.count).toString());
+    res.setHeader('X-RateLimit-Reset', Math.ceil(entry.resetTime / 1000).toString());
+    
+    if (entry.count > max) {
+      return res.status(429).json({ message, retryAfter: Math.ceil((entry.resetTime - now) / 1000) });
+    }
+    
+    next();
+  };
+};
+
+// Rate limiters for different endpoints
+const apiRateLimiter = createRateLimiter({ windowMs: 60000, max: 100 }); // 100 requests per minute
+const authRateLimiter = createRateLimiter({ windowMs: 60000, max: 10, message: "Too many authentication attempts." }); // 10 per minute
+const webhookRateLimiter = createRateLimiter({ windowMs: 1000, max: 50 }); // 50 per second for webhooks
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
@@ -30,7 +84,16 @@ export async function registerRoutes(
 
   await setupAuth(app);
 
-  app.get('/api/auth/user', isAuthenticated, asyncHandler(async (req: any, res) => {
+  // Apply rate limiting to API routes (excluding health and webhooks which have their own policies)
+  app.use('/api', (req, res, next) => {
+    // Skip rate limiting for health checks and webhooks
+    if (req.path === '/health' || req.path.startsWith('/webhooks')) {
+      return next();
+    }
+    return apiRateLimiter(req, res, next);
+  });
+
+  app.get('/api/auth/user', isAuthenticated, authRateLimiter, asyncHandler(async (req: any, res) => {
     const userId = req.user.claims.sub;
     const user = await storage.getUser(userId);
     if (!user) {
@@ -541,7 +604,7 @@ export async function registerRoutes(
   }));
 
   // Meta Webhook Verification (GET) - Facebook verifies webhook endpoint
-  app.get("/api/webhooks/meta", asyncHandler(async (req, res) => {
+  app.get("/api/webhooks/meta", webhookRateLimiter, asyncHandler(async (req, res) => {
     const mode = req.query['hub.mode'];
     const token = req.query['hub.verify_token'];
     const challenge = req.query['hub.challenge'];
@@ -563,7 +626,7 @@ export async function registerRoutes(
   }));
 
   // Meta Webhook Handler (POST) - Receives webhook events with signature verification
-  app.post("/api/webhooks/meta", asyncHandler(async (req, res) => {
+  app.post("/api/webhooks/meta", webhookRateLimiter, asyncHandler(async (req, res) => {
     const signature = req.headers['x-hub-signature-256'] as string;
     const appSecret = process.env.META_APP_SECRET;
     
@@ -1281,6 +1344,28 @@ export async function registerRoutes(
     const deleted = await storage.deleteApiCredentials(userId);
     res.json({ success: deleted });
   }));
+
+  // Health check endpoint for monitoring
+  app.get("/api/health", (_req, res) => {
+    res.json({ 
+      status: "healthy",
+      timestamp: new Date().toISOString(),
+      uptime: process.uptime()
+    });
+  });
+
+  // Global error handler middleware
+  app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+    console.error('Unhandled error:', err);
+    
+    // Don't expose internal error details in production
+    const isProduction = process.env.NODE_ENV === 'production';
+    
+    res.status(500).json({
+      message: isProduction ? 'Internal server error' : err.message,
+      ...(isProduction ? {} : { stack: err.stack })
+    });
+  });
 
   return httpServer;
 }
