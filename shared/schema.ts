@@ -324,6 +324,30 @@ export const insertUserSettingsSchema = createInsertSchema(userSettings).omit({
 export type InsertUserSettings = z.infer<typeof insertUserSettingsSchema>;
 export type UserSettings = typeof userSettings.$inferSelect;
 
+// API Credentials (encrypted storage for user API keys)
+export const apiCredentials = pgTable("api_credentials", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().unique(),
+  supabaseUrl: text("supabase_url"),
+  supabaseAnonKey: text("supabase_anon_key"),
+  openaiApiKey: text("openai_api_key"),
+  metaAppId: text("meta_app_id"),
+  metaAppSecret: text("meta_app_secret"),
+  webhookSecret: text("webhook_secret"),
+  demoMode: boolean("demo_mode").default(false),
+  isConfigured: boolean("is_configured").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertApiCredentialsSchema = createInsertSchema(apiCredentials).omit({ 
+  id: true, 
+  createdAt: true,
+  updatedAt: true 
+});
+export type InsertApiCredentials = z.infer<typeof insertApiCredentialsSchema>;
+export type ApiCredentials = typeof apiCredentials.$inferSelect;
+
 // Testimonials/Feedback system (Bilingual, Multi-tenant)
 export const testimonials = pgTable("testimonials", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
