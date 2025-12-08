@@ -84,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const initAuth = async () => {
       try {
-        const { data: { session: currentSession } } = await supabase.auth.getSession();
+        const { data: { session: currentSession } } = await supabase!.auth.getSession();
         
         if (currentSession?.user) {
           setSession(currentSession);
@@ -111,7 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     initAuth();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, newSession) => {
+    const { data: { subscription } } = supabase!.auth.onAuthStateChange(async (event, newSession) => {
       if (event === 'SIGNED_IN' && newSession?.user) {
         setSession(newSession);
         

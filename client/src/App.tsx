@@ -1,30 +1,25 @@
-import { Switch, Route, Redirect } from "wouter";
+import { useEffect } from "react";
+import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
 import { LanguageProvider } from "@/lib/language-context";
-import { AuthProvider } from "@/contexts/AuthContext";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { AppSidebar } from "@/components/app-sidebar";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { useAuth } from "@/hooks/useAuth";
-import { useAuth as useSupabaseAuth } from "@/contexts/AuthContext";
 import { Loader2 } from "lucide-react";
 import NotFound from "@/pages/not-found";
 import LandingPage from "@/pages/landing";
-import Login from "@/pages/login";
-import AuthCallback from "@/pages/auth-callback";
 import ApiKeysSetup from "@/pages/api-keys-setup";
-import Dashboard from "@/pages/dashboard";
 import Posts from "@/pages/posts";
 import Replies from "@/pages/replies";
 import Keywords from "@/pages/keywords";
 import Inbox from "@/pages/inbox";
 import Settings from "@/pages/settings";
-import Onboarding from "@/pages/onboarding";
 import PostMappings from "@/pages/post-mappings";
 import AdminTestimonials from "@/pages/admin-testimonials";
 
@@ -74,23 +69,53 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
   );
 }
 
+function AuthenticatedRedirect() {
+  const { isAuthenticated, isLoading, hasCompletedSetup } = useAuth();
+  const [, setLocation] = useLocation();
+  
+  useEffect(() => {
+    if (!isLoading && isAuthenticated) {
+      if (!hasCompletedSetup) {
+        setLocation("/setup/api-keys");
+      } else {
+        setLocation("/dashboard/posts");
+      }
+    }
+  }, [isLoading, isAuthenticated, hasCompletedSetup, setLocation]);
+  
+  if (isLoading) {
+    return <LoadingScreen />;
+  }
+  
+  if (isAuthenticated) {
+    return <LoadingScreen />;
+  }
+  
+  return <LandingPage />;
+}
+
+function DashboardRedirect() {
+  const [, setLocation] = useLocation();
+  
+  useEffect(() => {
+    setLocation("/dashboard/posts");
+  }, [setLocation]);
+  
+  return <LoadingScreen />;
+}
+
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={LandingPage} />
-      <Route path="/login" component={Login} />
-      <Route path="/auth/callback" component={AuthCallback} />
-      <Route path="/setup/api-keys" component={ApiKeysSetup} />
-      <Route path="/onboarding">
+      <Route path="/" component={AuthenticatedRedirect} />
+      <Route path="/setup/api-keys">
         <ProtectedRoute>
-          <Onboarding />
+          <ApiKeysSetup />
         </ProtectedRoute>
       </Route>
       <Route path="/dashboard">
         <ProtectedRoute>
-          <DashboardLayout>
-            <Dashboard />
-          </DashboardLayout>
+          <DashboardRedirect />
         </ProtectedRoute>
       </Route>
       <Route path="/dashboard/posts">
