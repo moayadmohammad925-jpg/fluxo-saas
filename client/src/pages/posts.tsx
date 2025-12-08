@@ -1,17 +1,15 @@
 import { useLanguage } from "@/lib/language-context";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  ResizablePanelGroup,
+  ResizablePanel,
+  ResizableHandle,
+} from "@/components/ui/resizable";
 import {
   Dialog,
   DialogContent,
@@ -27,24 +25,36 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Plus, Search, MessageSquare, Heart, Eye, MoreHorizontal, Pause, Play, Loader2 } from "lucide-react";
+import { Plus, Search, MessageSquare, Heart, Eye, Pause, Play, Loader2, FileText, Sparkles, MoreHorizontal, Trash2, Edit } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { SiFacebook, SiInstagram, SiMessenger } from "react-icons/si";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import type { Post, InsertPost } from "@shared/schema";
+import type { Post, InsertPost, Reply } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 
 export default function PostsPage() {
   const { t, isRTL } = useLanguage();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
+  const [platformFilter, setPlatformFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [newPostPlatform, setNewPostPlatform] = useState("");
   const [newPostContent, setNewPostContent] = useState("");
 
-  const { data: posts, isLoading, error } = useQuery<Post[]>({
+  const { data: posts, isLoading: postsLoading, error: postsError } = useQuery<Post[]>({
     queryKey: ['/api/posts']
+  });
+
+  const { data: replies, isLoading: repliesLoading } = useQuery<Reply[]>({
+    queryKey: ['/api/replies']
   });
 
   const createPost = useMutation({
@@ -91,9 +101,14 @@ export default function PostsPage() {
     }
   };
 
-  const filteredPosts = posts?.filter(post => 
-    post.content.toLowerCase().includes(searchQuery.toLowerCase())
-  ) || [];
+  const filteredPosts = posts?.filter(post => {
+    const matchesSearch = post.content.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesPlatform = platformFilter === "all" || post.platform === platformFilter;
+    const matchesStatus = statusFilter === "all" || post.status === statusFilter;
+    return matchesSearch && matchesPlatform && matchesStatus;
+  }) || [];
+
+  const activeReplies = replies?.filter(reply => reply.isActive) || [];
 
   const handleSavePost = () => {
     if (!newPostPlatform || !newPostContent) {
@@ -111,7 +126,7 @@ export default function PostsPage() {
     });
   };
 
-  if (error) {
+  if (postsError) {
     return (
       <div className="p-6 text-center text-destructive">
         {isRTL ? "خطأ في تحميل المنشورات" : "Error loading posts"}
@@ -120,205 +135,294 @@ export default function PostsPage() {
   }
 
   return (
-    <div className={`p-6 space-y-6 ${isRTL ? "font-arabic" : ""}`}>
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-bold" data-testid="text-posts-title">
-            {t("posts.title")}
-          </h1>
-          <p className="text-muted-foreground">
-            {isRTL ? "إدارة ومراقبة منشوراتك عبر المنصات" : "Manage and monitor your posts across platforms"}
-          </p>
-        </div>
-        
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogTrigger asChild>
-            <Button className="gap-2" data-testid="button-add-post">
-              <Plus className="w-4 h-4" />
-              {t("posts.addNew")}
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>{t("posts.addNew")}</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-4 py-4">
-              <div className="space-y-2">
-                <label className="text-sm font-medium">{t("posts.platform")}</label>
-                <Select value={newPostPlatform} onValueChange={setNewPostPlatform}>
-                  <SelectTrigger data-testid="select-platform">
-                    <SelectValue placeholder={isRTL ? "اختر المنصة" : "Select platform"} />
+    <div className={`h-full ${isRTL ? "font-arabic" : ""}`}>
+      <ResizablePanelGroup direction="horizontal" className="h-full">
+        <ResizablePanel defaultSize={70} minSize={50}>
+          <div className="h-full flex flex-col p-6 space-y-4">
+            <div className="flex items-center justify-between gap-4 flex-wrap">
+              <div>
+                <h1 className="text-2xl font-bold" data-testid="text-posts-title">
+                  {t("posts.title")}
+                </h1>
+                <p className="text-muted-foreground">
+                  {isRTL ? "إدارة ومراقبة منشوراتك عبر المنصات" : "Manage and monitor your posts across platforms"}
+                </p>
+              </div>
+              
+              <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button className="gap-2" data-testid="button-add-post">
+                    <Plus className="w-4 h-4" />
+                    {t("posts.addNew")}
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-md">
+                  <DialogHeader>
+                    <DialogTitle>{t("posts.addNew")}</DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-4 py-4">
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">{t("posts.platform")}</label>
+                      <Select value={newPostPlatform} onValueChange={setNewPostPlatform}>
+                        <SelectTrigger data-testid="select-platform">
+                          <SelectValue placeholder={isRTL ? "اختر المنصة" : "Select platform"} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="facebook">Facebook</SelectItem>
+                          <SelectItem value="instagram">Instagram</SelectItem>
+                          <SelectItem value="messenger">Messenger</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">{t("posts.content")}</label>
+                      <Textarea 
+                        placeholder={isRTL ? "اكتب محتوى المنشور..." : "Write your post content..."}
+                        rows={4}
+                        value={newPostContent}
+                        onChange={(e) => setNewPostContent(e.target.value)}
+                        data-testid="input-post-content"
+                      />
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
+                        {t("common.cancel")}
+                      </Button>
+                      <Button 
+                        onClick={handleSavePost} 
+                        disabled={createPost.isPending}
+                        data-testid="button-save-post"
+                      >
+                        {createPost.isPending && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+                        {t("common.save")}
+                      </Button>
+                    </div>
+                  </div>
+                </DialogContent>
+              </Dialog>
+            </div>
+
+            <Card className="p-4">
+              <div className="flex items-center gap-4 flex-wrap">
+                <div className="relative flex-1 min-w-[200px]">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input
+                    placeholder={t("common.search")}
+                    className="ps-9"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    data-testid="input-search-posts"
+                  />
+                </div>
+                <Select value={platformFilter} onValueChange={setPlatformFilter}>
+                  <SelectTrigger className="w-[180px]" data-testid="select-filter-platform">
+                    <SelectValue placeholder={isRTL ? "جميع المنصات" : "All Platforms"} />
                   </SelectTrigger>
                   <SelectContent>
+                    <SelectItem value="all">{isRTL ? "الكل" : "All"}</SelectItem>
                     <SelectItem value="facebook">Facebook</SelectItem>
                     <SelectItem value="instagram">Instagram</SelectItem>
                     <SelectItem value="messenger">Messenger</SelectItem>
                   </SelectContent>
                 </Select>
+                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <SelectTrigger className="w-[150px]" data-testid="select-filter-status">
+                    <SelectValue placeholder={isRTL ? "الحالة" : "Status"} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{isRTL ? "الكل" : "All"}</SelectItem>
+                    <SelectItem value="active">{t("common.active")}</SelectItem>
+                    <SelectItem value="paused">{isRTL ? "متوقف" : "Paused"}</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium">{t("posts.content")}</label>
-                <Textarea 
-                  placeholder={isRTL ? "اكتب محتوى المنشور..." : "Write your post content..."}
-                  rows={4}
-                  value={newPostContent}
-                  onChange={(e) => setNewPostContent(e.target.value)}
-                  data-testid="input-post-content"
-                />
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
-                  {t("common.cancel")}
-                </Button>
-                <Button 
-                  onClick={handleSavePost} 
-                  disabled={createPost.isPending}
-                  data-testid="button-save-post"
-                >
-                  {createPost.isPending && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
-                  {t("common.save")}
-                </Button>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
-      </div>
+            </Card>
 
-      <Card className="p-4">
-        <div className="flex items-center gap-4 flex-wrap">
-          <div className="relative flex-1 min-w-[200px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
-              placeholder={t("common.search")}
-              className="ps-9"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              data-testid="input-search-posts"
-            />
+            <ScrollArea className="flex-1">
+              {postsLoading ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <Card key={i} className="p-4">
+                      <Skeleton className="h-4 w-24 mb-3" />
+                      <Skeleton className="h-16 w-full mb-3" />
+                      <Skeleton className="h-4 w-32" />
+                    </Card>
+                  ))}
+                </div>
+              ) : filteredPosts.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-16">
+                  <MessageSquare className="w-12 h-12 text-muted-foreground/50 mb-4" />
+                  <p className="font-medium mb-1">
+                    {isRTL ? "لا توجد منشورات" : "No posts yet"}
+                  </p>
+                  <p className="text-sm text-muted-foreground max-w-sm text-center mb-4">
+                    {isRTL 
+                      ? "أضف منشورك الأول لبدء تتبع التفاعل والردود الآلية"
+                      : "Add your first post to start tracking engagement and automated replies"}
+                  </p>
+                  <Button onClick={() => setIsDialogOpen(true)} className="gap-2" data-testid="button-add-first-post">
+                    <Plus className="w-4 h-4" />
+                    {t("posts.addNew")}
+                  </Button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 pb-4">
+                  {filteredPosts.map((post) => (
+                    <Card 
+                      key={post.id} 
+                      className="overflow-visible hover-elevate"
+                      data-testid={`card-post-${post.id}`}
+                    >
+                      <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+                        <div className="flex items-center gap-2">
+                          {getPlatformIcon(post.platform)}
+                          <span className="capitalize text-sm font-medium">{post.platform}</span>
+                        </div>
+                        <Badge variant={post.status === "active" ? "default" : "secondary"}>
+                          {post.status === "active" ? t("common.active") : (isRTL ? "متوقف" : "Paused")}
+                        </Badge>
+                      </CardHeader>
+                      <CardContent className="space-y-3">
+                        <p className="text-sm line-clamp-3 min-h-[3.75rem]">
+                          {post.content}
+                        </p>
+                        
+                        <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                          <span className="flex items-center gap-1">
+                            <MessageSquare className="w-3.5 h-3.5" />
+                            {post.commentsCount || 0}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Heart className="w-3.5 h-3.5" />
+                            {post.likesCount || 0}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Eye className="w-3.5 h-3.5" />
+                            {post.reachCount || 0}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-end gap-1 pt-2 border-t">
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => togglePostStatus.mutate({ id: post.id, status: post.status })}
+                            disabled={togglePostStatus.isPending}
+                            data-testid={`button-toggle-post-${post.id}`}
+                          >
+                            {post.status === "active" ? (
+                              <>
+                                <Pause className="w-4 h-4 mr-1" />
+                                {isRTL ? "إيقاف" : "Pause"}
+                              </>
+                            ) : (
+                              <>
+                                <Play className="w-4 h-4 mr-1" />
+                                {isRTL ? "تفعيل" : "Activate"}
+                              </>
+                            )}
+                          </Button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button 
+                                variant="ghost" 
+                                size="icon"
+                                data-testid={`button-more-post-${post.id}`}
+                              >
+                                <MoreHorizontal className="w-4 h-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem data-testid={`menu-edit-post-${post.id}`}>
+                                <Edit className="w-4 h-4 mr-2" />
+                                {isRTL ? "تعديل" : "Edit"}
+                              </DropdownMenuItem>
+                              <DropdownMenuItem 
+                                className="text-destructive"
+                                data-testid={`menu-delete-post-${post.id}`}
+                              >
+                                <Trash2 className="w-4 h-4 mr-2" />
+                                {isRTL ? "حذف" : "Delete"}
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </ScrollArea>
           </div>
-          <Select>
-            <SelectTrigger className="w-[180px]" data-testid="select-filter-platform">
-              <SelectValue placeholder={isRTL ? "جميع المنصات" : "All Platforms"} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{isRTL ? "الكل" : "All"}</SelectItem>
-              <SelectItem value="facebook">Facebook</SelectItem>
-              <SelectItem value="instagram">Instagram</SelectItem>
-              <SelectItem value="messenger">Messenger</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select>
-            <SelectTrigger className="w-[150px]" data-testid="select-filter-status">
-              <SelectValue placeholder={isRTL ? "الحالة" : "Status"} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{isRTL ? "الكل" : "All"}</SelectItem>
-              <SelectItem value="active">{t("common.active")}</SelectItem>
-              <SelectItem value="paused">{isRTL ? "متوقف" : "Paused"}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </Card>
+        </ResizablePanel>
 
-      <Card>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("posts.platform")}</TableHead>
-              <TableHead className="min-w-[300px]">{t("posts.content")}</TableHead>
-              <TableHead>{t("posts.status")}</TableHead>
-              <TableHead>{t("posts.engagement")}</TableHead>
-              <TableHead className="text-right">{isRTL ? "الإجراءات" : "Actions"}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading ? (
-              Array.from({ length: 4 }).map((_, i) => (
-                <TableRow key={i}>
-                  <TableCell><Skeleton className="h-4 w-20" /></TableCell>
-                  <TableCell><Skeleton className="h-4 w-64" /></TableCell>
-                  <TableCell><Skeleton className="h-6 w-16" /></TableCell>
-                  <TableCell><Skeleton className="h-4 w-24" /></TableCell>
-                  <TableCell><Skeleton className="h-8 w-16 ml-auto" /></TableCell>
-                </TableRow>
-              ))
-            ) : filteredPosts.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={5} className="text-center py-16">
-                  <div className="flex flex-col items-center gap-3">
-                    <MessageSquare className="w-12 h-12 text-muted-foreground/50" />
-                    <div className="space-y-1">
-                      <p className="font-medium">
-                        {isRTL ? "لا توجد منشورات" : "No posts yet"}
+        <ResizableHandle withHandle />
+
+        <ResizablePanel defaultSize={30} minSize={20} maxSize={40}>
+          <div className="h-full flex flex-col border-l bg-muted/30">
+            <div className="p-4 border-b">
+              <div className="flex items-center gap-2 mb-1">
+                <FileText className="w-5 h-5 text-primary" />
+                <h2 className="font-semibold">
+                  {isRTL ? "قوالب الردود" : "Reply Templates"}
+                </h2>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {isRTL ? "اسحب القالب إلى المنشور لتعيينه" : "Drag template to post to assign"}
+              </p>
+            </div>
+
+            <ScrollArea className="flex-1 p-4">
+              {repliesLoading ? (
+                <div className="space-y-3">
+                  {Array.from({ length: 4 }).map((_, i) => (
+                    <Card key={i} className="p-3">
+                      <Skeleton className="h-4 w-full mb-2" />
+                      <Skeleton className="h-3 w-24" />
+                    </Card>
+                  ))}
+                </div>
+              ) : activeReplies.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-8 text-center">
+                  <Sparkles className="w-10 h-10 text-muted-foreground/50 mb-3" />
+                  <p className="text-sm font-medium mb-1">
+                    {isRTL ? "لا توجد قوالب" : "No templates"}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {isRTL ? "أضف قوالب ردود من صفحة الردود" : "Add reply templates from Replies page"}
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {activeReplies.map((reply) => (
+                    <Card 
+                      key={reply.id} 
+                      className="p-3 cursor-pointer overflow-visible hover-elevate"
+                      data-testid={`card-reply-${reply.id}`}
+                    >
+                      <p className="text-sm line-clamp-2 mb-2">
+                        {isRTL ? reply.replyAr : reply.replyEn}
                       </p>
-                      <p className="text-sm text-muted-foreground max-w-sm">
-                        {isRTL 
-                          ? "أضف منشورك الأول لبدء تتبع التفاعل والردود الآلية"
-                          : "Add your first post to start tracking engagement and automated replies"}
-                      </p>
-                    </div>
-                    <Button onClick={() => setIsDialogOpen(true)} className="gap-2" data-testid="button-add-first-post">
-                      <Plus className="w-4 h-4" />
-                      {t("posts.addNew")}
-                    </Button>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : (
-              filteredPosts.map((post) => (
-                <TableRow key={post.id} data-testid={`row-post-${post.id}`}>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      {getPlatformIcon(post.platform)}
-                      <span className="capitalize">{post.platform}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <p className="truncate max-w-[300px]">{post.content}</p>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={post.status === "active" ? "default" : "secondary"}>
-                      {post.status === "active" ? t("common.active") : (isRTL ? "متوقف" : "Paused")}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                      <span className="flex items-center gap-1">
-                        <MessageSquare className="w-3 h-3" />
-                        {post.commentsCount || 0}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Heart className="w-3 h-3" />
-                        {post.likesCount || 0}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Eye className="w-3 h-3" />
-                        {post.reachCount || 0}
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        onClick={() => togglePostStatus.mutate({ id: post.id, status: post.status })}
-                        disabled={togglePostStatus.isPending}
-                        data-testid={`button-toggle-post-${post.id}`}
-                      >
-                        {post.status === "active" ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-                      </Button>
-                      <Button variant="ghost" size="icon" data-testid={`button-more-post-${post.id}`}>
-                        <MoreHorizontal className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </Card>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-wrap gap-1">
+                          {(isRTL ? reply.keywordsAr : reply.keywordsEn)?.slice(0, 2).map((keyword, idx) => (
+                            <Badge key={idx} variant="outline" className="text-xs">
+                              {keyword}
+                            </Badge>
+                          ))}
+                        </div>
+                        <span className="text-xs text-muted-foreground">
+                          {reply.usageCount || 0}x
+                        </span>
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </ScrollArea>
+          </div>
+        </ResizablePanel>
+      </ResizablePanelGroup>
     </div>
   );
 }
