@@ -48,33 +48,39 @@ export interface IStorage {
   getUserByEmail(email: string): Promise<User | undefined>;
   upsertUser(user: UpsertUser): Promise<User>;
 
-  getPosts(): Promise<Post[]>;
-  getPost(id: string): Promise<Post | undefined>;
+  // Posts - Multi-tenant (scoped by userId)
+  getPosts(userId: string): Promise<Post[]>;
+  getPost(userId: string, id: string): Promise<Post | undefined>;
   createPost(post: InsertPost): Promise<Post>;
-  updatePost(id: string, post: Partial<InsertPost>): Promise<Post | undefined>;
-  deletePost(id: string): Promise<boolean>;
+  updatePost(userId: string, id: string, post: Partial<InsertPost>): Promise<Post | undefined>;
+  deletePost(userId: string, id: string): Promise<boolean>;
 
-  getReplies(): Promise<Reply[]>;
-  getReply(id: string): Promise<Reply | undefined>;
+  // Replies - Multi-tenant (scoped by userId)
+  getReplies(userId: string): Promise<Reply[]>;
+  getReply(userId: string, id: string): Promise<Reply | undefined>;
   createReply(reply: InsertReply): Promise<Reply>;
-  updateReply(id: string, reply: Partial<InsertReply>): Promise<Reply | undefined>;
-  deleteReply(id: string): Promise<boolean>;
+  updateReply(userId: string, id: string, reply: Partial<InsertReply>): Promise<Reply | undefined>;
+  deleteReply(userId: string, id: string): Promise<boolean>;
 
-  getKeywords(): Promise<Keyword[]>;
-  getKeyword(id: string): Promise<Keyword | undefined>;
+  // Keywords - Multi-tenant (scoped by userId)
+  getKeywords(userId: string): Promise<Keyword[]>;
+  getKeyword(userId: string, id: string): Promise<Keyword | undefined>;
   createKeyword(keyword: InsertKeyword): Promise<Keyword>;
-  updateKeyword(id: string, keyword: Partial<InsertKeyword>): Promise<Keyword | undefined>;
-  deleteKeyword(id: string): Promise<boolean>;
+  updateKeyword(userId: string, id: string, keyword: Partial<InsertKeyword>): Promise<Keyword | undefined>;
+  deleteKeyword(userId: string, id: string): Promise<boolean>;
 
-  getConversations(): Promise<Conversation[]>;
-  getConversation(id: string): Promise<Conversation | undefined>;
+  // Conversations - Multi-tenant (scoped by userId)
+  getConversations(userId: string): Promise<Conversation[]>;
+  getConversation(userId: string, id: string): Promise<Conversation | undefined>;
   createConversation(conversation: InsertConversation): Promise<Conversation>;
-  updateConversation(id: string, conversation: Partial<InsertConversation>): Promise<Conversation | undefined>;
+  updateConversation(userId: string, id: string, conversation: Partial<InsertConversation>): Promise<Conversation | undefined>;
 
-  getMessages(conversationId: string): Promise<Message[]>;
+  // Messages - Multi-tenant (scoped by userId)
+  getMessages(userId: string, conversationId: string): Promise<Message[]>;
   createMessage(message: InsertMessage): Promise<Message>;
 
-  getAnalytics(): Promise<Analytics>;
+  // Analytics - Multi-tenant (scoped by userId)
+  getAnalytics(userId: string): Promise<Analytics>;
   getSettings(): Promise<Settings>;
   updateSettings(settings: Partial<Settings>): Promise<Settings>;
 
@@ -173,12 +179,13 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async getPosts(): Promise<Post[]> {
-    return db.select().from(posts).orderBy(desc(posts.createdAt));
+  // Posts - Multi-tenant methods
+  async getPosts(userId: string): Promise<Post[]> {
+    return db.select().from(posts).where(eq(posts.userId, userId)).orderBy(desc(posts.createdAt));
   }
 
-  async getPost(id: string): Promise<Post | undefined> {
-    const result = await db.select().from(posts).where(eq(posts.id, id));
+  async getPost(userId: string, id: string): Promise<Post | undefined> {
+    const result = await db.select().from(posts).where(and(eq(posts.id, id), eq(posts.userId, userId)));
     return result[0];
   }
 
@@ -187,22 +194,23 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async updatePost(id: string, post: Partial<InsertPost>): Promise<Post | undefined> {
-    const result = await db.update(posts).set(post).where(eq(posts.id, id)).returning();
+  async updatePost(userId: string, id: string, post: Partial<InsertPost>): Promise<Post | undefined> {
+    const result = await db.update(posts).set(post).where(and(eq(posts.id, id), eq(posts.userId, userId))).returning();
     return result[0];
   }
 
-  async deletePost(id: string): Promise<boolean> {
-    const result = await db.delete(posts).where(eq(posts.id, id)).returning();
+  async deletePost(userId: string, id: string): Promise<boolean> {
+    const result = await db.delete(posts).where(and(eq(posts.id, id), eq(posts.userId, userId))).returning();
     return result.length > 0;
   }
 
-  async getReplies(): Promise<Reply[]> {
-    return db.select().from(replies).orderBy(desc(replies.createdAt));
+  // Replies - Multi-tenant methods
+  async getReplies(userId: string): Promise<Reply[]> {
+    return db.select().from(replies).where(eq(replies.userId, userId)).orderBy(desc(replies.createdAt));
   }
 
-  async getReply(id: string): Promise<Reply | undefined> {
-    const result = await db.select().from(replies).where(eq(replies.id, id));
+  async getReply(userId: string, id: string): Promise<Reply | undefined> {
+    const result = await db.select().from(replies).where(and(eq(replies.id, id), eq(replies.userId, userId)));
     return result[0];
   }
 
@@ -211,22 +219,23 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async updateReply(id: string, reply: Partial<InsertReply>): Promise<Reply | undefined> {
-    const result = await db.update(replies).set(reply).where(eq(replies.id, id)).returning();
+  async updateReply(userId: string, id: string, reply: Partial<InsertReply>): Promise<Reply | undefined> {
+    const result = await db.update(replies).set(reply).where(and(eq(replies.id, id), eq(replies.userId, userId))).returning();
     return result[0];
   }
 
-  async deleteReply(id: string): Promise<boolean> {
-    const result = await db.delete(replies).where(eq(replies.id, id)).returning();
+  async deleteReply(userId: string, id: string): Promise<boolean> {
+    const result = await db.delete(replies).where(and(eq(replies.id, id), eq(replies.userId, userId))).returning();
     return result.length > 0;
   }
 
-  async getKeywords(): Promise<Keyword[]> {
-    return db.select().from(keywords).orderBy(asc(keywords.priority));
+  // Keywords - Multi-tenant methods
+  async getKeywords(userId: string): Promise<Keyword[]> {
+    return db.select().from(keywords).where(eq(keywords.userId, userId)).orderBy(asc(keywords.priority));
   }
 
-  async getKeyword(id: string): Promise<Keyword | undefined> {
-    const result = await db.select().from(keywords).where(eq(keywords.id, id));
+  async getKeyword(userId: string, id: string): Promise<Keyword | undefined> {
+    const result = await db.select().from(keywords).where(and(eq(keywords.id, id), eq(keywords.userId, userId)));
     return result[0];
   }
 
@@ -235,22 +244,23 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async updateKeyword(id: string, keyword: Partial<InsertKeyword>): Promise<Keyword | undefined> {
-    const result = await db.update(keywords).set(keyword).where(eq(keywords.id, id)).returning();
+  async updateKeyword(userId: string, id: string, keyword: Partial<InsertKeyword>): Promise<Keyword | undefined> {
+    const result = await db.update(keywords).set(keyword).where(and(eq(keywords.id, id), eq(keywords.userId, userId))).returning();
     return result[0];
   }
 
-  async deleteKeyword(id: string): Promise<boolean> {
-    const result = await db.delete(keywords).where(eq(keywords.id, id)).returning();
+  async deleteKeyword(userId: string, id: string): Promise<boolean> {
+    const result = await db.delete(keywords).where(and(eq(keywords.id, id), eq(keywords.userId, userId))).returning();
     return result.length > 0;
   }
 
-  async getConversations(): Promise<Conversation[]> {
-    return db.select().from(conversations).orderBy(desc(conversations.lastMessageTime));
+  // Conversations - Multi-tenant methods
+  async getConversations(userId: string): Promise<Conversation[]> {
+    return db.select().from(conversations).where(eq(conversations.userId, userId)).orderBy(desc(conversations.lastMessageTime));
   }
 
-  async getConversation(id: string): Promise<Conversation | undefined> {
-    const result = await db.select().from(conversations).where(eq(conversations.id, id));
+  async getConversation(userId: string, id: string): Promise<Conversation | undefined> {
+    const result = await db.select().from(conversations).where(and(eq(conversations.id, id), eq(conversations.userId, userId)));
     return result[0];
   }
 
@@ -259,31 +269,33 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async updateConversation(id: string, conversation: Partial<InsertConversation>): Promise<Conversation | undefined> {
-    const result = await db.update(conversations).set(conversation).where(eq(conversations.id, id)).returning();
+  async updateConversation(userId: string, id: string, conversation: Partial<InsertConversation>): Promise<Conversation | undefined> {
+    const result = await db.update(conversations).set(conversation).where(and(eq(conversations.id, id), eq(conversations.userId, userId))).returning();
     return result[0];
   }
 
-  async getMessages(conversationId: string): Promise<Message[]> {
-    return db.select().from(messages).where(eq(messages.conversationId, conversationId)).orderBy(asc(messages.createdAt));
+  // Messages - Multi-tenant methods
+  async getMessages(userId: string, conversationId: string): Promise<Message[]> {
+    return db.select().from(messages).where(and(eq(messages.conversationId, conversationId), eq(messages.userId, userId))).orderBy(asc(messages.createdAt));
   }
 
   async createMessage(message: InsertMessage): Promise<Message> {
     const result = await db.insert(messages).values(message).returning();
     
-    // Update conversation last message
+    // Update conversation last message - enforce userId to prevent cross-tenant tampering
     await db.update(conversations)
       .set({ 
         lastMessage: message.content, 
         lastMessageTime: new Date() 
       })
-      .where(eq(conversations.id, message.conversationId));
+      .where(and(eq(conversations.id, message.conversationId), eq(conversations.userId, message.userId)));
     
     return result[0];
   }
 
-  async getAnalytics(): Promise<Analytics> {
-    const allConversations = await this.getConversations();
+  // Analytics - Multi-tenant method
+  async getAnalytics(userId: string): Promise<Analytics> {
+    const allConversations = await this.getConversations(userId);
     const aiHandled = allConversations.filter((c) => c.isAiHandled).length;
 
     return {

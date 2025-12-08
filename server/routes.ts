@@ -37,22 +37,26 @@ export async function registerRoutes(
     res.json(user);
   }));
 
-  // Posts API
-  app.get("/api/posts", asyncHandler(async (_req, res) => {
-    const posts = await storage.getPosts();
+  // Posts API - Protected with multi-tenant isolation
+  app.get("/api/posts", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const posts = await storage.getPosts(userId);
     res.json(posts);
   }));
 
-  app.get("/api/posts/:id", asyncHandler(async (req, res) => {
-    const post = await storage.getPost(req.params.id);
+  app.get("/api/posts/:id", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const post = await storage.getPost(userId, req.params.id);
     if (!post) {
       return res.status(404).json({ message: "Post not found" });
     }
     res.json(post);
   }));
 
-  app.post("/api/posts", asyncHandler(async (req, res) => {
-    const result = insertPostSchema.safeParse(req.body);
+  app.post("/api/posts", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const postData = { ...req.body, userId };
+    const result = insertPostSchema.safeParse(postData);
     if (!result.success) {
       return res.status(400).json({ message: "Invalid post data", errors: result.error.errors });
     }
@@ -60,38 +64,44 @@ export async function registerRoutes(
     res.status(201).json(post);
   }));
 
-  app.patch("/api/posts/:id", asyncHandler(async (req, res) => {
-    const post = await storage.updatePost(req.params.id, req.body);
+  app.patch("/api/posts/:id", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const post = await storage.updatePost(userId, req.params.id, req.body);
     if (!post) {
       return res.status(404).json({ message: "Post not found" });
     }
     res.json(post);
   }));
 
-  app.delete("/api/posts/:id", asyncHandler(async (req, res) => {
-    const deleted = await storage.deletePost(req.params.id);
+  app.delete("/api/posts/:id", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const deleted = await storage.deletePost(userId, req.params.id);
     if (!deleted) {
       return res.status(404).json({ message: "Post not found" });
     }
     res.status(204).send();
   }));
 
-  // Replies API
-  app.get("/api/replies", asyncHandler(async (_req, res) => {
-    const replies = await storage.getReplies();
+  // Replies API - Protected with multi-tenant isolation
+  app.get("/api/replies", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const replies = await storage.getReplies(userId);
     res.json(replies);
   }));
 
-  app.get("/api/replies/:id", asyncHandler(async (req, res) => {
-    const reply = await storage.getReply(req.params.id);
+  app.get("/api/replies/:id", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const reply = await storage.getReply(userId, req.params.id);
     if (!reply) {
       return res.status(404).json({ message: "Reply not found" });
     }
     res.json(reply);
   }));
 
-  app.post("/api/replies", asyncHandler(async (req, res) => {
-    const result = insertReplySchema.safeParse(req.body);
+  app.post("/api/replies", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const replyData = { ...req.body, userId };
+    const result = insertReplySchema.safeParse(replyData);
     if (!result.success) {
       return res.status(400).json({ message: "Invalid reply data", errors: result.error.errors });
     }
@@ -99,38 +109,44 @@ export async function registerRoutes(
     res.status(201).json(reply);
   }));
 
-  app.patch("/api/replies/:id", asyncHandler(async (req, res) => {
-    const reply = await storage.updateReply(req.params.id, req.body);
+  app.patch("/api/replies/:id", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const reply = await storage.updateReply(userId, req.params.id, req.body);
     if (!reply) {
       return res.status(404).json({ message: "Reply not found" });
     }
     res.json(reply);
   }));
 
-  app.delete("/api/replies/:id", asyncHandler(async (req, res) => {
-    const deleted = await storage.deleteReply(req.params.id);
+  app.delete("/api/replies/:id", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const deleted = await storage.deleteReply(userId, req.params.id);
     if (!deleted) {
       return res.status(404).json({ message: "Reply not found" });
     }
     res.status(204).send();
   }));
 
-  // Keywords API
-  app.get("/api/keywords", asyncHandler(async (_req, res) => {
-    const keywords = await storage.getKeywords();
+  // Keywords API - Protected with multi-tenant isolation
+  app.get("/api/keywords", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const keywords = await storage.getKeywords(userId);
     res.json(keywords);
   }));
 
-  app.get("/api/keywords/:id", asyncHandler(async (req, res) => {
-    const keyword = await storage.getKeyword(req.params.id);
+  app.get("/api/keywords/:id", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const keyword = await storage.getKeyword(userId, req.params.id);
     if (!keyword) {
       return res.status(404).json({ message: "Keyword not found" });
     }
     res.json(keyword);
   }));
 
-  app.post("/api/keywords", asyncHandler(async (req, res) => {
-    const result = insertKeywordSchema.safeParse(req.body);
+  app.post("/api/keywords", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const keywordData = { ...req.body, userId };
+    const result = insertKeywordSchema.safeParse(keywordData);
     if (!result.success) {
       return res.status(400).json({ message: "Invalid keyword data", errors: result.error.errors });
     }
@@ -138,38 +154,44 @@ export async function registerRoutes(
     res.status(201).json(keyword);
   }));
 
-  app.patch("/api/keywords/:id", asyncHandler(async (req, res) => {
-    const keyword = await storage.updateKeyword(req.params.id, req.body);
+  app.patch("/api/keywords/:id", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const keyword = await storage.updateKeyword(userId, req.params.id, req.body);
     if (!keyword) {
       return res.status(404).json({ message: "Keyword not found" });
     }
     res.json(keyword);
   }));
 
-  app.delete("/api/keywords/:id", asyncHandler(async (req, res) => {
-    const deleted = await storage.deleteKeyword(req.params.id);
+  app.delete("/api/keywords/:id", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const deleted = await storage.deleteKeyword(userId, req.params.id);
     if (!deleted) {
       return res.status(404).json({ message: "Keyword not found" });
     }
     res.status(204).send();
   }));
 
-  // Conversations API
-  app.get("/api/conversations", asyncHandler(async (_req, res) => {
-    const conversations = await storage.getConversations();
+  // Conversations API - Protected with multi-tenant isolation
+  app.get("/api/conversations", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const conversations = await storage.getConversations(userId);
     res.json(conversations);
   }));
 
-  app.get("/api/conversations/:id", asyncHandler(async (req, res) => {
-    const conversation = await storage.getConversation(req.params.id);
+  app.get("/api/conversations/:id", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const conversation = await storage.getConversation(userId, req.params.id);
     if (!conversation) {
       return res.status(404).json({ message: "Conversation not found" });
     }
     res.json(conversation);
   }));
 
-  app.post("/api/conversations", asyncHandler(async (req, res) => {
-    const result = insertConversationSchema.safeParse(req.body);
+  app.post("/api/conversations", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const conversationData = { ...req.body, userId };
+    const result = insertConversationSchema.safeParse(conversationData);
     if (!result.success) {
       return res.status(400).json({ message: "Invalid conversation data", errors: result.error.errors });
     }
@@ -177,21 +199,24 @@ export async function registerRoutes(
     res.status(201).json(conversation);
   }));
 
-  app.patch("/api/conversations/:id", asyncHandler(async (req, res) => {
-    const conversation = await storage.updateConversation(req.params.id, req.body);
+  app.patch("/api/conversations/:id", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const conversation = await storage.updateConversation(userId, req.params.id, req.body);
     if (!conversation) {
       return res.status(404).json({ message: "Conversation not found" });
     }
     res.json(conversation);
   }));
 
-  app.get("/api/conversations/:id/messages", asyncHandler(async (req, res) => {
-    const messages = await storage.getMessages(req.params.id);
+  app.get("/api/conversations/:id/messages", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const messages = await storage.getMessages(userId, req.params.id);
     res.json(messages);
   }));
 
-  app.post("/api/conversations/:id/messages", asyncHandler(async (req, res) => {
-    const messageData = { ...req.body, conversationId: req.params.id };
+  app.post("/api/conversations/:id/messages", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const messageData = { ...req.body, conversationId: req.params.id, userId };
     const result = insertMessageSchema.safeParse(messageData);
     if (!result.success) {
       return res.status(400).json({ message: "Invalid message data", errors: result.error.errors });
@@ -200,9 +225,10 @@ export async function registerRoutes(
     res.status(201).json(message);
   }));
 
-  // Analytics API
-  app.get("/api/analytics", asyncHandler(async (_req, res) => {
-    const analytics = await storage.getAnalytics();
+  // Analytics API - Protected with multi-tenant isolation
+  app.get("/api/analytics", isAuthenticated, asyncHandler(async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const analytics = await storage.getAnalytics(userId);
     res.json(analytics);
   }));
 
